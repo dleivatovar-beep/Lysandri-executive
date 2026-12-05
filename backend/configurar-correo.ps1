@@ -1,9 +1,17 @@
 [CmdletBinding()]
-param([switch]$Local)
+param([switch]$Local, [switch]$GoogleOAuth)
 $ErrorActionPreference = 'Stop'
 $archivo = Join-Path $env:LOCALAPPDATA 'Lysandri\correo.xml'
 if ($Local) {
     $datos = [pscustomobject]@{Modo='local'}
+ } elseif ($GoogleOAuth) {
+    $correo = 'credencialesmyempresa@gmail.com'
+    Write-Host 'Use las credenciales OAuth autorizadas en Google. No introduzca la contrasena de Gmail.'
+    $clientId = (Read-Host 'ID del cliente de Google').Trim()
+    $secret = Read-Host 'Secreto del cliente (oculto)' -AsSecureString
+    $refresh = Read-Host 'Token de renovacion (oculto)' -AsSecureString
+    if ([string]::IsNullOrWhiteSpace($clientId) -or $secret.Length -eq 0 -or $refresh.Length -eq 0) { throw 'Complete las tres credenciales OAuth.' }
+    $datos = [pscustomobject]@{Modo='gmail-oauth'; Correo=$correo; ClientId=$clientId; ClientSecret=$secret; RefreshToken=$refresh}
 } else {
     Write-Host 'Use una contrasena de aplicacion de Google; no su contrasena habitual.'
     $correo = (Read-Host 'Gmail que enviara los mensajes').Trim()

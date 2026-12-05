@@ -28,10 +28,10 @@ public class CuentasBancariasProperties {
             "PLIN", "BILLETERAPLIN", "BILLETERADIGITALPLIN"
     );
 
-    private CuentaConfig bcp = new CuentaConfig("BCP", "LYSANDRI S.A.C.", "USD", "CORRIENTE", "", "", false);
-    private CuentaConfig interbank = new CuentaConfig("INTERBANK", "LYSANDRI S.A.C.", "USD", "CORRIENTE", "", "", false);
-    private BilleteraConfig yape = new BilleteraConfig("YAPE", "LYSANDRI S.A.C.", "PEN", "", false);
-    private BilleteraConfig plin = new BilleteraConfig("PLIN", "LYSANDRI S.A.C.", "PEN", "", false);
+    private CuentaConfig bcp = new CuentaConfig("BCP", "Titular por configurar", "USD", "CORRIENTE", "", "", false);
+    private CuentaConfig interbank = new CuentaConfig("INTERBANK", "Titular por configurar", "USD", "CORRIENTE", "", "", false);
+    private BilleteraConfig yape = new BilleteraConfig("YAPE", "Titular por configurar", "PEN", "", false);
+    private BilleteraConfig plin = new BilleteraConfig("PLIN", "Titular por configurar", "PEN", "", false);
 
     public record DestinoCanonico(
             String idDestino,
@@ -166,7 +166,7 @@ public class CuentasBancariasProperties {
         return CuentaBancariaAprobadaDto.builder()
                 .id(id)
                 .banco(cfg != null ? cfg.getBanco() : "BANCO")
-                .titular(cfg != null ? cfg.getTitular() : "LYSANDRI S.A.C.")
+                .titular(cfg != null ? cfg.getTitular() : "Titular por configurar")
                 .moneda(cfg != null ? cfg.getMoneda() : "USD")
                 .tipoCuenta(cfg != null ? cfg.getTipoCuenta() : "CORRIENTE")
                 .numeroCuenta(esActiva ? cfg.getNumeroCuenta() : null)
@@ -185,7 +185,7 @@ public class CuentasBancariasProperties {
         return CuentaBancariaAprobadaDto.builder()
                 .id(id)
                 .banco(cfg != null ? cfg.getNombre() : "BILLETERA")
-                .titular(cfg != null ? cfg.getTitular() : "LYSANDRI S.A.C.")
+                .titular(cfg != null ? cfg.getTitular() : "Titular por configurar")
                 .moneda(cfg != null ? cfg.getMoneda() : "PEN")
                 .tipoCuenta("BILLETERA_DIGITAL")
                 .numeroCuenta(esActiva ? cfg.getTelefono() : null)

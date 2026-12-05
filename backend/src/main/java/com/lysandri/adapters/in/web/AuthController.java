@@ -34,6 +34,16 @@ public class AuthController {
     @Value("${app.internal-registration.enabled:false}")
     private boolean internalRegistrationEnabled;
 
+    @Value("${app.internal-registration.local-enabled:false}")
+    private boolean localRoleRegistrationEnabled;
+
+    @GetMapping("/opciones-registro")
+    public Map<String,Object> opcionesRegistro(HttpServletRequest request) {
+        return Map.of("roles",permiteRegistroPersonal(request)
+                ? java.util.List.of("CLIENTE","ADMINISTRACION","CONTABILIDAD","GERENCIA")
+                : java.util.List.of("CLIENTE"));
+    }
+
     @GetMapping("/condiciones-registro")
     public ResponseEntity<Map<String, String>> condicionesRegistro() {
         if (!registroPublicoHabilitado()) {
@@ -80,9 +90,9 @@ public class AuthController {
     public ResponseEntity<AuthUseCase.AuthResponse> registerInternal(
             @Valid @RequestBody InternalRegisterRequest request,
             HttpServletRequest httpRequest) {
-        if (!internalRegistrationEnabled || !esRedPrivada(httpRequest.getRemoteAddr())) {
+        if (!permiteRegistroPersonal(httpRequest)) {
             throw new org.springframework.security.access.AccessDeniedException(
-                    "El registro interno solo está habilitado desde la red privada autorizada.");
+                    "El registro de personal no está disponible desde esta conexión.");
         }
 
         AuthUseCase.RegisterCommand command = new AuthUseCase.RegisterCommand(
@@ -97,6 +107,26 @@ public class AuthController {
             default -> throw new IllegalArgumentException("Área no válida.");
         };
         return ResponseEntity.status(HttpStatus.CREATED).body(authUseCase.registerInternal(command, role));
+    }
+
+    private boolean permiteRegistroPersonal(HttpServletRequest request) {
+        var perfiles=java.util.Arrays.asList(java.util.Optional.ofNullable(environment.getActiveProfiles()).orElse(new String[0]));
+        if(perfiles.contains("production") || perfiles.contains("prod")) return false;
+        if(localRoleRegistrationEnabled) {
+            if(!perfiles.contains("original-dev") || !esBucleLocal(request.getRemoteAddr()) || !esBucleLocal(request.getServerName())) return false;
+            for(String cabecera:java.util.List.of("Forwarded","X-Forwarded-For","X-Forwarded-Host","CF-Connecting-IP"))
+                if(request.getHeader(cabecera)!=null) return false;
+            String origen=request.getHeader("Origin");
+            if(origen!=null) {
+                try {var uri=java.net.URI.create(origen); if(!java.util.Set.of("http","https").contains(uri.getScheme()) || !esBucleLocal(uri.getHost())) return false;}
+                catch(IllegalArgumentException error){return false;}
+            }
+            return true;
+        }
+        return internalRegistrationEnabled && esRedPrivada(request.getRemoteAddr());
+    }
+    private boolean esBucleLocal(String host) {
+        return host!=null && java.util.Set.of("localhost","127.0.0.1","::1","[::1]").contains(host.toLowerCase(java.util.Locale.ROOT));
     }
 
     private boolean esRedPrivada(String address) {

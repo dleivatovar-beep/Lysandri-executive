@@ -385,14 +385,19 @@ class LysandriBackendIntegrationFlowsTest {
         when(lmsClientPort.crearUsuario(eq("c1"), anyString(), eq("Mario"), eq("Vargas"), eq("c1@corporacion.com")))
                 .thenReturn(1001L);
 
-        // Colaborador 2: Con error (email inválido)
+        doNothing().when(lmsClientPort).matricularUsuarioEnCurso(1001L, 404L, 5);
+        // Colaborador 2: correo válido, error del servicio externo durante la matrícula.
+        when(userRepository.buscarPorEmail("c2@corporacion.com")).thenReturn(Optional.of(
+                Usuario.builder().idUser(502L).activo(true).moodleUserId(1002L).build()));
+        doThrow(new IllegalStateException("Aula no disponible")).when(lmsClientPort)
+                .matricularUsuarioEnCurso(eq(1002L), anyLong(), eq(5));
         MatriculaCorporativaUseCase.MatricularNominaCommand command = new MatriculaCorporativaUseCase.MatricularNominaCommand(
                 101L,
                 42L,
                 "Corporación Minera del Sur",
                 List.of(
                         new MatriculaCorporativaUseCase.ColaboradorItem("Mario", "Vargas", "c1@corporacion.com", "Gerente", "999888777"),
-                        new MatriculaCorporativaUseCase.ColaboradorItem("Invalido", "SinCorreo", "", "Asistente", null)
+                        new MatriculaCorporativaUseCase.ColaboradorItem("Ana", "García", "c2@corporacion.com", "Asistente", null)
                 ),
                 true,
                 "Lote de capacitación Q4"

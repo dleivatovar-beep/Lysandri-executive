@@ -21,6 +21,22 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler({org.springframework.web.servlet.resource.NoResourceFoundException.class, org.springframework.web.servlet.NoHandlerFoundException.class})
+    public ResponseEntity<Map<String,Object>> handleMissingRoute(Exception ex){
+        return buildResponse(HttpStatus.NOT_FOUND,"Recurso no disponible.");
+    }
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String,Object>> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex){
+        return buildResponse(HttpStatus.valueOf(ex.getStatusCode().value()),ex.getReason());
+    }
+
+    @ExceptionHandler({jakarta.validation.ConstraintViolationException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<Map<String,Object>> handleInvalidParameter(Exception ex){
+        return buildResponse(HttpStatus.BAD_REQUEST,"Verifica los identificadores y la versión de la inscripción.");
+    }
+
     @ExceptionHandler(RagUnavailableException.class)
     public ResponseEntity<Map<String, Object>> handleRagUnavailable(RagUnavailableException ex) {
         return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());

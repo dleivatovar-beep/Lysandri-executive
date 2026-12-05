@@ -13,6 +13,7 @@ public abstract class PostgresTestDatabase {
     static PostgreSQLContainer<?> newContainer() {
         return new PostgreSQLContainer<>(DockerImageName.parse("pgvector/pgvector:pg16")
                 .asCompatibleSubstituteFor("postgres"))
+                .withInitScript("db/crear-rol-pruebas.sql")
                 .withDatabaseName("lysandri_test_db")
                 .withUsername("lysandri_test_runner")
                 .withPassword(java.util.UUID.randomUUID().toString());

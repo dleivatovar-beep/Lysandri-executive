@@ -55,7 +55,7 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     const requestPath = (config.url || '').split('?')[0].replace(/\/+$/, '');
-    const isPublicAuthRequest = /(?:^|\/)auth\/(?:condiciones-registro|login|register|register-interno|activar-cuenta|solicitar-activacion|recuperar-contrasena|restablecer-contrasena)$/.test(requestPath);
+    const isPublicAuthRequest = /(?:^|\/)auth\/(?:condiciones-registro|login|register|register-interno|activar-cuenta|solicitar-activacion|recuperacion-manual|recuperar-contrasena|restablecer-contrasena)$/.test(requestPath);
 
     if (isPublicAuthRequest) {
       if (config.headers) delete config.headers.Authorization;

@@ -6,7 +6,7 @@ import {
   RegisterRequest,
   UserRole,
 } from '../types';
-import { apiClient } from './api';
+import { apiClient, API_V1_URL } from './api';
 
 interface BackendAuthResponse {
   token: string;
@@ -35,9 +35,25 @@ export type RegistroResultado =
   | { pendienteActivacion: false; sesion: AuthResponse };
 
 export const authService = {
+  async opcionesRegistro(signal: AbortSignal): Promise<{roles:string[]}> {
+    return (await apiClient.get<{roles:string[]}>('/auth/opciones-registro',{signal})).data;
+  },
   async condicionesRegistro(signal: AbortSignal): Promise<CondicionesRegistro> {
     const response = await apiClient.get<CondicionesRegistro>('/auth/condiciones-registro', { signal });
     return response.data;
+  },
+  async solicitarRecuperacionManual(data: { nombre: string; email: string; telefono: string }): Promise<{ mensaje: string; referencia: string }> {
+    return (await apiClient.post('/auth/recuperacion-manual', data)).data;
+  },
+  async cambiarConPasswordRecordada(email: string, actual: string, nueva: string): Promise<{ mensaje: string }> {
+    // Isolated authentication: do not persist the temporary token or reuse another account's session.
+    const cliente = axios.create({ baseURL: API_V1_URL, timeout: 10000 });
+    const acceso = await cliente.post<BackendAuthResponse>('/auth/login', { email: email.trim().toLowerCase(), password: actual });
+    if (!acceso.data.token) throw new Error('No se pudo verificar la contraseña de tu cuenta.');
+    const respuesta = await cliente.post<{ mensaje: string }>('/cuenta/password', { actual, nueva }, {
+      headers: { Authorization: `Bearer ${acceso.data.token}` },
+    });
+    return respuesta.data;
   },
   async cambiarPassword(actual: string, nueva: string): Promise<{ mensaje: string }> {
     const respuesta = await apiClient.post<{ mensaje: string }>('/cuenta/password', { actual, nueva });

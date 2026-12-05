@@ -48,6 +48,8 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
         Programa programa = programRepository.buscarPorId(command.idPrograma())
                 .orElseThrow(() -> new IllegalArgumentException("Programa no encontrado con ID: " + command.idPrograma()));
 
+        if(!programa.isActivo())throw new IllegalArgumentException("El programa seleccionado está inactivo.");
+        if(!programa.isMoodleVerificado())throw new IllegalStateException("El curso del aula virtual aún no está verificado. Configura y valida su vinculación antes de matricular la nómina.");
         if (programa.getMoodleCourseId() == null) {
             throw new IllegalStateException("El programa '" + programa.getTitulo() + "' no tiene configurado un curso en Moodle (moodleCourseId es nulo)");
         }
@@ -56,6 +58,14 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
             throw new IllegalArgumentException("La nómina debe contener al menos un colaborador a matricular");
         }
 
+        if(command.empresaNombre()==null||command.empresaNombre().isBlank()||command.empresaNombre().length()>200)throw new IllegalArgumentException("Indica una empresa válida de hasta 200 caracteres.");
+        if(command.colaboradores().size()>200)throw new IllegalArgumentException("La nómina admite hasta 200 participantes por envío.");
+        var correos=new java.util.HashSet<String>();
+        for(var c:command.colaboradores()){
+            if(c==null||c.nombres()==null||c.nombres().isBlank()||c.nombres().length()>100||c.apellidos()==null||c.apellidos().isBlank()||c.apellidos().length()>100||c.email()==null||c.email().length()>150||!c.email().trim().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw new IllegalArgumentException("Verifica nombres, apellidos y correo de todos los participantes.");
+            if(!correos.add(c.email().trim().toLowerCase(java.util.Locale.ROOT)))throw new IllegalArgumentException("La nómina contiene correos repetidos. Revisa los participantes antes de enviar.");
+        }
+        if(command.idSolicitud()!=null)solicitudInformacionUseCase.obtenerPorId(command.idSolicitud());
         List<MatriculaColaboradorResultado> resultados = new ArrayList<>();
         int exitosos = 0;
         int fallidos = 0;
@@ -99,6 +109,8 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
                     return userRepository.guardar(nuevo);
                 });
 
+                if(!usuarioLocal.isActivo()||usuarioLocal.isBloqueadoAdmin())throw new IllegalStateException("La cuenta del participante está desactivada o bloqueada.");
+                boolean credencialMoodleNueva=false;
                 // 2. Aprovisionar o buscar en Moodle LMS
                 Long moodleUserId = usuarioLocal.getMoodleUserId();
                 if (moodleUserId == null) {
@@ -113,6 +125,7 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
                             apellidos,
                             email
                     );
+                    credencialMoodleNueva=true;
                     usuarioLocal.setMoodleUserId(moodleUserId);
                     userRepository.guardar(usuarioLocal);
                     log.info("Usuario creado en Moodle para nómina corporativa ID: {}", moodleUserId);
@@ -125,7 +138,7 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
                 log.info("Usuario Moodle ID {} matriculado con éxito en curso {}", moodleUserId, programa.getMoodleCourseId());
 
                 // 4. Notificar por correo si está habilitado
-                if (command.enviarCredencialesEmail()) {
+                if (command.enviarCredencialesEmail() && credencialMoodleNueva) {
                     try {
                         notificationPort.enviarBienvenidaCorporativa(
                                 email,
@@ -147,7 +160,7 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
                         email,
                         moodleUserId,
                         username,
-                        passwordGenerada,
+                        credencialMoodleNueva ? passwordGenerada : null,
                         "MATRICULADO",
                         "Matriculado con éxito en Moodle (Curso ID: " + programa.getMoodleCourseId() + ")"
                 ));
@@ -168,7 +181,7 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
         }
 
         // Si se vinculó una solicitud de información In-Company, marcarla como CERRADA
-        if (command.idSolicitud() != null) {
+        if (command.idSolicitud() != null && exitosos > 0 && fallidos == 0) {
             try {
                 solicitudInformacionUseCase.actualizarEstado(command.idSolicitud(), "CERRADA");
                 log.info("Solicitud In-Company ID {} actualizada a CERRADA", command.idSolicitud());
@@ -177,8 +190,8 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
             }
         }
 
-        // Persistir auditoría del lote en base de datos
-        try {
+        // Persistir el lote: un fallo de guardado no se informa como éxito.
+        {
             LoteMatriculaCorporativaEntity lote = LoteMatriculaCorporativaEntity.builder()
                     .idPrograma(programa.getIdPrograma())
                     .idSolicitud(command.idSolicitud())
@@ -191,8 +204,6 @@ public class MatriculaCorporativaService implements MatriculaCorporativaUseCase 
                     .build();
             loteMatriculaRepository.save(lote);
             log.info("Lote corporativo registrado en auditoría para empresa '{}'", command.empresaNombre());
-        } catch (Exception ex) {
-            log.error("Error al persistir auditoría del lote corporativo: {}", ex.getMessage());
         }
 
         return new MatriculaNominaResponse(

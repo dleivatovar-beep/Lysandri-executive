@@ -80,7 +80,7 @@ export const ProgramRow: React.FC<ProgramRowProps> = ({
 
       <div className="lx-program-actions">
         <p className="lx-program-price">
-          <span>{isSample ? 'Precio referencial' : 'Precio'}</span>
+          <span>{isSample || playbook.verificacionTransferencia ? 'Precio referencial para verificar' : 'Precio'}</span>
           <strong>
             {playbook.price != null && Number.isFinite(playbook.price) && playbook.currency && ['PEN', 'USD'].includes(playbook.currency.toUpperCase())
               ? new Intl.NumberFormat('es-PE', { style: 'currency', currency: playbook.currency!.toUpperCase() }).format(playbook.price)

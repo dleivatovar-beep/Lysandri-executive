@@ -20,7 +20,7 @@ export const getRoleHomePath = (
       return '/admin/cursos';
 
     case 'GERENTE':
-      return '/pmv';
+      return '/gerencia';
 
     case 'CONTABILIDAD':
       return '/contabilidad';

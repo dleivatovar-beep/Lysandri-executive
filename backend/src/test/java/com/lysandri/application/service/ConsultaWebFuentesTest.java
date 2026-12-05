@@ -14,6 +14,91 @@ class ConsultaWebFuentesTest {
     .thenReturn(new com.lysandri.domain.ports.out.LlmClientPort.LlmCompletion(contenido,0,0,0));
   assertNull(ConsultaWeb.responder("pregunta general",web,modelo));
  }
+ @Test void modoBreveSoloReconocePreguntasDeIdentidadSimples() {
+  assertEquals("ada lovelace", ConsultaWeb.entidadBreve("Quién es Ada Lovelace?"));
+  assertNull(ConsultaWeb.entidadBreve("Quién es Ada Lovelace y qué aportó a la informática?"));
+  assertNull(ConsultaWeb.entidadBreve("qué es Metodologías Ágiles?"));
+ }
+ @Test void identidadSimpleUsaDosFuentesCoincidentesYConservaLasCitas() {
+  var web = org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
+  var modelo = org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);
+  org.mockito.Mockito.when(web.buscar("quien es Ada Lovelace?")).thenReturn(List.of(
+    new Resultado("Ada Lovelace", "https://ejemplo.test/uno", "Ada Lovelace fue matemática."),
+    new Resultado("Ada Lovelace biografía", "https://ejemplo.test/dos", "Ada Lovelace fue escritora."),
+    new Resultado("Ada Lovelace noticias", "https://ejemplo.test/tres", "Noticia extensa.")));
+  org.mockito.Mockito.when(modelo.completarChat(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.argThat(texto ->
+    texto.contains("https://ejemplo.test/uno") && texto.contains("https://ejemplo.test/dos") && !texto.contains("https://ejemplo.test/tres")),
+    org.mockito.ArgumentMatchers.eq(0.0),org.mockito.ArgumentMatchers.eq(256),org.mockito.ArgumentMatchers.anyMap()))
+    .thenReturn(new com.lysandri.domain.ports.out.LlmClientPort.LlmCompletion("{\"respuesta\":\"Ada Lovelace fue matemática y escritora.\",\"fuentes\":[1,2]}",10,5,15));
+  var r=ConsultaWeb.responder("quien es Ada Lovelace?",web,modelo);
+  assertNotNull(r);
+  assertEquals(2,r.citas().size());
+  assertEquals("https://ejemplo.test/dos",r.citas().get(1).url());
+ }
+ @Test void temaBreveConservaElTemaYNoMezclaConsultasCompuestas() {
+  assertEquals("harry potter",ConsultaWeb.temaBreve("cuántas películas tiene Harry Potter?"));
+  assertEquals("gta 6",ConsultaWeb.temaBreve("cuando sale gta 6?"));
+  assertEquals("scrum",ConsultaWeb.temaBreve("qué es Scrum?"));
+  assertNull(ConsultaWeb.temaBreve("qué es Scrum y cuánto cuesta el curso?"));
+ }
+ @Test void lasPreguntasSobreArchivosAdministrativosNoSeEnvianALaWeb() {
+  assertFalse(ConsultaWeb.permite("según el archivo de mi empresa, cuánto cuesta el programa?",null));
+  assertFalse(ConsultaWeb.permite("qué dice el Catálogo de prueba?",null));
+ }
+ @Test void unaCantidadConcordanteSeRespondeSinInventarNiRedactarUnaLista() {
+  var web=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
+  var modelo=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);
+  org.mockito.Mockito.when(web.buscar("cuantas peliculas tiene Serie Prueba")).thenReturn(List.of(
+   new Resultado("Serie Prueba", "https://fuente-a.test/serie", "La saga Serie Prueba tiene 6 películas."),
+   new Resultado("Serie Prueba películas", "https://fuente-b.test/serie", "La serie reúne 6 películas.")));
+  var r=ConsultaWeb.responder("cuantas peliculas tiene Serie Prueba",web,modelo);
+  assertEquals("La serie tiene 6 películas.",r.texto());
+  assertEquals(2,r.citas().size());org.mockito.Mockito.verifyNoInteractions(modelo);
+ }
+ @Test void losTotalesDeDistintoAlcanceSeDejanAlModeloConSusFuentes() {
+  var web=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
+  var modelo=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);
+  org.mockito.Mockito.when(web.buscar("cuantas peliculas tiene Serie Prueba")).thenReturn(List.of(
+   new Resultado("Serie Prueba", "https://fuente-a.test/serie", "La saga tiene 6 películas; el universo incluye 9 películas."),
+   new Resultado("Serie Prueba películas", "https://fuente-b.test/serie", "La serie tiene 6 películas.")));
+  org.mockito.Mockito.when(modelo.completarChat(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.eq(0.0),org.mockito.ArgumentMatchers.eq(256),org.mockito.ArgumentMatchers.anyMap()))
+    .thenReturn(new com.lysandri.domain.ports.out.LlmClientPort.LlmCompletion("{\"respuesta\":\"Son seis en la serie y nueve al incluir las derivadas.\",\"fuentes\":[1,2]}",10,5,15));
+  assertTrue(ConsultaWeb.responder("cuantas peliculas tiene Serie Prueba",web,modelo).texto().contains("derivadas"));
+  org.mockito.Mockito.verify(modelo).completarChat(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.eq(0.0),org.mockito.ArgumentMatchers.eq(256),org.mockito.ArgumentMatchers.anyMap());
+ }
+ @Test void unaPreguntaDeCantidadNoMuestraUnaEnumeracionIncompleta() {
+  assertEquals("Hay 6 películas de la serie Prueba.",ConsultaWeb.ajustarCantidad("cuántas películas tiene Serie Prueba?", "Hay 6 películas de la serie Prueba: Película uno, película do"));
+  assertEquals("La saga tiene 6 películas y la franquicia 9 películas.",ConsultaWeb.ajustarCantidad("cuántas películas tiene Serie Prueba?", "La saga tiene 6 películas y la franquicia 9 películas: A, B,"));
+  String detallada="Hay 6 películas: A, B, C.";
+  assertEquals(detallada,ConsultaWeb.ajustarCantidad("cuántas películas tiene Serie Prueba y cuáles son?",detallada));
+ }
+ @Test void laRespuestaNativaConFuentesNoNecesitaOtraRedaccionLocal() {
+  var web=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
+  var modelo=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);
+  org.mockito.Mockito.when(web.buscarConRespuesta("quien es Persona Prueba?")).thenReturn(new com.lysandri.domain.ports.out.WebSearchPort.Busqueda(
+   List.of(new Resultado("Persona Prueba","https://fuente.test/persona","Persona Prueba fue científica.")),
+   "Persona Prueba fue una científica dedicada al estudio de computadoras. También escribió publicaciones."));
+  var r=ConsultaWeb.responder("quien es Persona Prueba?",web,modelo);
+  assertEquals("Persona Prueba fue una científica dedicada al estudio de computadoras.",r.texto());
+  assertEquals(1,r.citas().size());org.mockito.Mockito.verifyNoInteractions(modelo);
+  org.mockito.Mockito.verify(web,org.mockito.Mockito.never()).buscar(org.mockito.ArgumentMatchers.anyString());
+ }
+ @Test void unaRespuestaSinFuentesNoSeAceptaAunqueProvengaDelBuscador() {
+  var web=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
+  var modelo=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);
+  org.mockito.Mockito.when(web.buscarConRespuesta("pregunta")).thenReturn(new com.lysandri.domain.ports.out.WebSearchPort.Busqueda(List.of(),"La serie tiene seis películas."));
+  assertNull(ConsultaWeb.responder("pregunta",web,modelo));org.mockito.Mockito.verifyNoInteractions(modelo);
+ }
+ @Test void respuestaEnOtroIdiomaUsaLasMismasFuentesSinVolverABuscar() {
+  var web=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
+  var modelo=org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);
+  org.mockito.Mockito.when(web.buscarConRespuesta("quien es Persona Prueba?")).thenReturn(new com.lysandri.domain.ports.out.WebSearchPort.Busqueda(
+   List.of(new Resultado("Persona Prueba","https://fuente.test/persona","Persona Prueba fue científica.")),"She was a computer scientist."));
+  org.mockito.Mockito.when(modelo.completarChat(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.eq(0.0),org.mockito.ArgumentMatchers.eq(256),org.mockito.ArgumentMatchers.anyMap()))
+   .thenReturn(new com.lysandri.domain.ports.out.LlmClientPort.LlmCompletion("{\"respuesta\":\"Persona Prueba fue científica.\",\"fuentes\":[1]}",10,5,15));
+  assertEquals("Persona Prueba fue científica.",ConsultaWeb.responder("quien es Persona Prueba?",web,modelo).texto());
+  org.mockito.Mockito.verify(web,org.mockito.Mockito.never()).buscar(org.mockito.ArgumentMatchers.anyString());
+ }
  @Test void enlaceClaroNoDependeDeLaInterpretacionDelModelo() {
   var web = org.mockito.Mockito.mock(com.lysandri.domain.ports.out.WebSearchPort.class);
   var modelo = org.mockito.Mockito.mock(com.lysandri.domain.ports.out.LlmClientPort.class);

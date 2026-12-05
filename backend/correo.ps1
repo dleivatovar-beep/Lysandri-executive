@@ -22,6 +22,18 @@ function Import-Correo {
                 SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED='true'
             }
             if ([string]::IsNullOrWhiteSpace($valores.SPRING_MAIL_PASSWORD)) { throw 'Credencial no disponible' }
+        } elseif ($datos.Modo -eq 'gmail-oauth' -and $datos.ClientSecret -is [Security.SecureString] -and $datos.RefreshToken -is [Security.SecureString]) {
+            $valores = @{
+                CORREO_PROVEEDOR='gmail-oauth'
+                CORREO_INSTITUCIONAL_HABILITADO='true'
+                SPRING_MAIL_USERNAME=$datos.Correo
+                GOOGLE_MAIL_CLIENT_ID=$datos.ClientId
+                GOOGLE_MAIL_CLIENT_SECRET=(New-Object System.Management.Automation.PSCredential('oauth', $datos.ClientSecret)).GetNetworkCredential().Password
+                GOOGLE_MAIL_REFRESH_TOKEN=(New-Object System.Management.Automation.PSCredential('oauth', $datos.RefreshToken)).GetNetworkCredential().Password
+            }
+            foreach ($key in @('GOOGLE_MAIL_CLIENT_ID','GOOGLE_MAIL_CLIENT_SECRET','GOOGLE_MAIL_REFRESH_TOKEN')) {
+                if ([string]::IsNullOrWhiteSpace($valores[$key])) { throw 'Falta autorizacion Google' }
+            }
         } else { throw 'Formato no compatible' }
         foreach ($nombre in $valores.Keys) {
             [Environment]::SetEnvironmentVariable($nombre, $valores[$nombre], 'Process')

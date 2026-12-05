@@ -81,7 +81,11 @@ const playbook = {
   tier: 'ENTERPRISE',
   price: 799,
   currency: 'USD',
-  active: true,
+  activo: true,
+  disponibilidadVerificada: true,
+  disponibleParaCompra: true,
+  precioAprobado: true,
+  moodleVerificado: true,
 };
 const account = {
   id: 'bcp-oficial',
@@ -141,8 +145,9 @@ function createRequestCall(calls, handler) {
   };
 }
 
-function successfulAccountRequest() {
+function successfulAccountRequest(izipayDisponible = false) {
   getHandler = async (url) => {
+    if (url.includes('metodos-pago')) return { data: { izipayDisponible } };
     if (url.includes('cuentas-bancarias')) return { data: [account] };
     throw new Error(`GET inesperado: ${url}`);
   };
@@ -150,6 +155,22 @@ function successfulAccountRequest() {
 
 try {
   console.log('PRUEBAS DE INTERACCIÓN REAL: CheckoutModal con React Testing Library + jsdom');
+  // Una verificación local antigua no se presenta como compra comercial al cambiar de modo.
+  resetStorage();
+  successfulAccountRequest();
+  storeService.saveCheckoutIntent({
+    claveIdempotencia:'antigua-local',programId:playbook.programId,buyerScope:'guest_ana@empresa.pe',
+    email:'ana@empresa.pe',nombreCompleto:'Ana Temporal',metodoPago:'Transferencia Bancaria',
+    codigoOrden:'LOCAL-antigua-verificacion',status:'REGISTRADA',createdAt:Date.now()
+  },playbook.programId);
+  renderModal();
+  fireEvent.change(screen.getByPlaceholderText('c.mendoza@empresa.com'),{target:{value:'ana@empresa.pe'}});
+  await waitFor(()=>assert.equal(storeService.getCheckoutIntent('guest_ana@empresa.pe',playbook.programId),null));
+  assert.equal(screen.queryByText('LOCAL-antigua-verificacion'),null);
+  assert.equal(screen.queryByText('Verificación de transferencia guardada'),null);
+  cleanup();
+  console.log('PASS UI: la compra comercial no recupera una verificación LOCAL antigua.');
+
 
   // a. Compra invitada: el estado de intención se guarda antes de emitir la creación.
   resetStorage();
@@ -405,10 +426,8 @@ try {
     onClose: () => {},
     playbook: { ...playbook, programId: -1 },
   }));
-  await selectTransferAndFill('invalido@test.pe');
-  const invalidButton = screen.getByRole('button', { name: /Registrar Orden y Coordinar Transferencia/i });
-  fireEvent.click(invalidButton);
-  await screen.findByText(/El programa seleccionado no es válido o no está disponible para compra/);
+  await screen.findByText(/La inscripción de este programa todavía no puede confirmarse/);
+  assert.equal(screen.queryByText('Transferencia Bancaria', { exact: true }), null);
   assert.equal(calls.create.length, 0, 'Cero peticiones de creación para programa no válido');
   cleanup();
   assertions++;
@@ -417,7 +436,7 @@ try {
   // k. Izipay formToken: muestra formulario incrustado sin redirección externa
   resetStorage();
   calls = { guest: [], create: [] };
-  successfulAccountRequest();
+  successfulAccountRequest(true);
   window.KR = {
     setFormToken: () => Promise.resolve(),
     renderElements: () => Promise.resolve({ result: 'rendered' }),
@@ -433,6 +452,9 @@ try {
     },
   }));
   renderModal();
+  var tarjeta = await screen.findByRole('button', { name: /Tarjeta Online/ });
+  await waitFor(() => assert.equal(tarjeta.disabled, false));
+  fireEvent.click(tarjeta);
   fireEvent.change(screen.getByPlaceholderText('Ej. Carlos Alberto Mendoza Alarcón'), {
     target: { value: 'Carlos Mendoza' },
   });
@@ -455,7 +477,7 @@ try {
   // l. Validación de respuesta de checkout incompleta (formToken sin publicKey)
   resetStorage();
   calls = { guest: [], create: [] };
-  successfulAccountRequest();
+  successfulAccountRequest(true);
   postHandler = createRequestCall(calls, async () => ({
     data: {
       codigoOrden: 'ORD-INCOMPLETE',
@@ -464,6 +486,9 @@ try {
     },
   }));
   renderModal();
+  var tarjeta = await screen.findByRole('button', { name: /Tarjeta Online/ });
+  await waitFor(() => assert.equal(tarjeta.disabled, false));
+  fireEvent.click(tarjeta);
   fireEvent.change(screen.getByPlaceholderText('Ej. Carlos Alberto Mendoza Alarcón'), {
     target: { value: 'Carlos Mendoza' },
   });
@@ -484,7 +509,7 @@ try {
   // m. Manejo de error de inicialización y reintento de pasarela
   resetStorage();
   calls = { guest: [], create: [] };
-  successfulAccountRequest();
+  successfulAccountRequest(true);
   let removeFormsInvoked = false;
   window.KR = {
     setFormToken: () => Promise.reject(new Error('Fallo de inicialización de tarjeta')),
@@ -498,6 +523,9 @@ try {
     },
   }));
   renderModal();
+  var tarjeta = await screen.findByRole('button', { name: /Tarjeta Online/ });
+  await waitFor(() => assert.equal(tarjeta.disabled, false));
+  fireEvent.click(tarjeta);
   fireEvent.change(screen.getByPlaceholderText('Ej. Carlos Alberto Mendoza Alarcón'), {
     target: { value: 'Carlos Mendoza' },
   });

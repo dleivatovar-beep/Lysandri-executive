@@ -20,7 +20,9 @@ export const Footer: React.FC = () => (
         <a href="/#in-company-section">Para empresas <ArrowUpRight aria-hidden="true" /></a>
       </nav>
       <div className="lx-footer-contact">
-        <span>Orientación</span>
+        <span>Contacto</span>
+        <a href="mailto:lysandriideaslab@gmail.com">lysandriideaslab@gmail.com</a>
+        <a href="tel:+51954111044">+51 954 111 044</a>
         <a href="/#in-company-section">Conversemos sobre tus objetivos <ArrowUpRight aria-hidden="true" /></a>
       </div>
     </div>

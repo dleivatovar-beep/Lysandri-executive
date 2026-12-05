@@ -49,7 +49,8 @@ export const isPlaybookPurchasable = (item: Playbook | null | undefined): boolea
   if (typeof item.id === 'string' && item.id.startsWith('sample-')) return false;
   if (!Number.isInteger(item.programId) || item.programId <= 0) return false;
   if (item.disponibilidadVerificada !== true || item.disponibleParaCompra !== true) return false;
-  if (item.activo !== true || item.precioAprobado !== true || item.moodleVerificado !== true) return false;
+  if (item.activo !== true) return false;
+  if (!item.verificacionTransferencia && (item.precioAprobado !== true || (!item.transferenciaDisponible && item.moodleVerificado !== true))) return false;
   if (item.noDisponible === true) return false;
 
   const price = getItemPrice(item);
@@ -84,7 +85,7 @@ export const getUnpurchasableReason = (item: Playbook | null | undefined): strin
   if (item.precioAprobado !== true) {
     return 'Precio comercial pendiente de aprobación';
   }
-  if (item.moodleVerificado !== true) {
+  if (item.moodleVerificado !== true && !item.transferenciaDisponible) {
     return 'Vinculación con Moodle pendiente de verificación';
   }
   const price = getItemPrice(item);
@@ -131,7 +132,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const items: Playbook[] = stored ? JSON.parse(stored) : [];
       if (!Array.isArray(items)) return [];
       const uniqueItems = new Map<number, Playbook>();
-      items.filter((item) => item && Number.isInteger(item.programId) && item.programId > 0)
+      items.filter((item) => item && !isSampleProgram(item) && Number.isInteger(item.programId) && item.programId > 0)
         .forEach((item) => {
           const sample = isSampleProgram(item)
             ? FALLBACK_PLAYBOOKS.find((program) => program.programId === item.programId)
@@ -233,6 +234,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isDemo: false,
             activo: fresh.activo,
             precioAprobado: fresh.precioAprobado,
+            verificacionTransferencia: fresh.verificacionTransferencia,
+            transferenciaDisponible: fresh.transferenciaDisponible,
+            pagoOnlineDisponible: fresh.pagoOnlineDisponible,
             moodleVerificado: fresh.moodleVerificado,
             moodleCourseId: fresh.moodleCourseId,
             esGratuito: fresh.esGratuito,

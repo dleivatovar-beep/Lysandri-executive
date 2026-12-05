@@ -61,6 +61,7 @@ class MatriculaCorporativaServiceTest {
                 .titulo("IA para Directores")
                 .precio(new BigDecimal("1200.00"))
                 .moodleCourseId(202L)
+                .activo(true)
                 .moodleVerificado(true)
                 .build();
     }
@@ -87,6 +88,7 @@ class MatriculaCorporativaServiceTest {
                 .nombres("Ana")
                 .apellidos("García")
                 .email("ana@banco.com")
+                .activo(true)
                 .moodleUserId(702L)
                 .rol(RolUsuario.CLIENTE)
                 .build();
@@ -136,4 +138,37 @@ class MatriculaCorporativaServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> matriculaCorporativaService.matricularNomina(command));
     }
+
+    @Test void programaSinVerificarNoCreaCuentasNiLlamaAlAula(){
+        programaMock.setMoodleVerificado(false);when(programRepository.buscarPorId(10L)).thenReturn(Optional.of(programaMock));
+        assertThrows(IllegalStateException.class,()->matriculaCorporativaService.matricularNomina(command(List.of(item("uno@empresa.com")))));
+        verifyNoInteractions(userRepository,lmsClientPort,notificationPort,loteMatriculaRepository);
+    }
+    @Test void programaInactivoNoMatricula(){
+        programaMock.setActivo(false);when(programRepository.buscarPorId(10L)).thenReturn(Optional.of(programaMock));
+        assertThrows(IllegalArgumentException.class,()->matriculaCorporativaService.matricularNomina(command(List.of(item("uno@empresa.com")))));verifyNoInteractions(lmsClientPort,userRepository);
+    }
+    @Test void duplicadosNormalizadosSeRechazanAntesDeCrearUsuarios(){
+        when(programRepository.buscarPorId(10L)).thenReturn(Optional.of(programaMock));
+        assertThrows(IllegalArgumentException.class,()->matriculaCorporativaService.matricularNomina(command(List.of(item("Uno@empresa.com"),item(" uno@empresa.com ")))));verifyNoInteractions(lmsClientPort,userRepository,loteMatriculaRepository);
+    }
+    @Test void falloDeMatriculaNoCierraSolicitud(){
+        when(programRepository.buscarPorId(10L)).thenReturn(Optional.of(programaMock));
+        when(userRepository.buscarPorEmail("uno@empresa.com")).thenReturn(Optional.of(Usuario.builder().activo(true).moodleUserId(1L).build()));
+        doThrow(new IllegalStateException("Aula no disponible")).when(lmsClientPort).matricularUsuarioEnCurso(1L,202L,5);
+        var result=matriculaCorporativaService.matricularNomina(command(List.of(item("uno@empresa.com"))));assertEquals(1,result.totalFallidos());verify(solicitudInformacionUseCase,never()).actualizarEstado(any(),any());verify(loteMatriculaRepository).save(any());
+    }
+    @Test void usuarioExistenteNoRecibeUnaClaveInventada(){
+        when(programRepository.buscarPorId(10L)).thenReturn(Optional.of(programaMock));
+        when(userRepository.buscarPorEmail("uno@empresa.com")).thenReturn(Optional.of(Usuario.builder().activo(true).moodleUserId(1L).build()));
+        var result=matriculaCorporativaService.matricularNomina(command(List.of(item("uno@empresa.com"))));assertNull(result.resultados().get(0).passwordGenerada());verifyNoInteractions(notificationPort);
+    }
+    @Test void errorDePersistenciaDelLoteNoDevuelveExito(){
+        when(programRepository.buscarPorId(10L)).thenReturn(Optional.of(programaMock));
+        when(userRepository.buscarPorEmail("uno@empresa.com")).thenReturn(Optional.of(Usuario.builder().activo(true).moodleUserId(1L).build()));
+        when(loteMatriculaRepository.save(any())).thenThrow(new IllegalStateException("Base no disponible"));
+        assertThrows(IllegalStateException.class,()->matriculaCorporativaService.matricularNomina(command(List.of(item("uno@empresa.com")))));
+    }
+    private MatriculaCorporativaUseCase.ColaboradorItem item(String email){return new MatriculaCorporativaUseCase.ColaboradorItem("Juan","Pérez",email,null,null);}
+    private MatriculaCorporativaUseCase.MatricularNominaCommand command(List<MatriculaCorporativaUseCase.ColaboradorItem> items){return new MatriculaCorporativaUseCase.MatricularNominaCommand(10L,55L,"Empresa",items,true,null);}
 }

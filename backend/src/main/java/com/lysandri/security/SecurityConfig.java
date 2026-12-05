@@ -69,8 +69,8 @@ public class SecurityConfig {
                         ).permitAll()
 
                         // Autenticación pública
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/register-interno", "/api/v1/auth/login", "/api/v1/auth/activar-cuenta", "/api/v1/auth/solicitar-activacion", "/api/v1/auth/recuperar-contrasena", "/api/v1/auth/restablecer-contrasena").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/condiciones-registro").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/register-interno", "/api/v1/auth/login", "/api/v1/auth/activar-cuenta", "/api/v1/auth/solicitar-activacion", "/api/v1/auth/recuperar-contrasena", "/api/v1/auth/restablecer-contrasena", "/api/v1/auth/recuperacion-manual").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/condiciones-registro", "/api/v1/auth/opciones-registro").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
 
                         // Catálogo público de programas (solo lectura)
@@ -82,7 +82,7 @@ public class SecurityConfig {
                         // Checkout y confirmación de pago (permite compra como invitado y confirmación frontend verificada)
                         .requestMatchers(HttpMethod.GET, "/api/v1/orders/cuentas-bancarias").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/orders/metodos-pago").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/orders/guest-session").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/orders/guest-session", "/api/v1/local/transferencias").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/orders/sandbox").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/orders/sandbox").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/orders/checkout", "/api/v1/orders/create-checkout-session").permitAll()
@@ -97,8 +97,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/whatsapp/webhook/**", "/api/v1/whatsapp/webhook").permitAll()
                         .requestMatchers("/api/v1/whatsapp/**").hasAnyRole("ADMIN", "TRABAJADOR", "COORDINADOR_ACADEMICO")
 
+                        .requestMatchers(HttpMethod.POST, "/api/v1/atencion/solicitudes").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/atencion/seguimiento/*").permitAll()
+                        .requestMatchers("/api/v1/atencion/administracion/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/atencion/**").authenticated()
+
                         // Asistente IA (Chat - módulo intacto)
                         .requestMatchers("/api/v1/chat/**", "/api/chat/**").permitAll()
+
+                        .requestMatchers("/api/v1/inscripciones/**", "/api/v1/inscripciones").hasRole("ADMIN")
 
                         // Gestión de usuarios: acceso restringido al personal interno autorizado y administración
                         .requestMatchers(HttpMethod.GET, "/api/v1/usuarios").hasAnyRole("ADMIN", "TRABAJADOR", "COORDINADOR_ACADEMICO", "AUDITOR")
@@ -122,7 +129,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/solicitudes-informacion/**").hasAnyRole("ADMIN", "TRABAJADOR", "COORDINADOR_ACADEMICO")
 
                         // Endpoints contables internos y de auditoría tributaria SIRE
+                        .requestMatchers("/api/v1/internal/accounting", "/api/v1/internal/accounting/**").hasRole("CONTABILIDAD")
                         .requestMatchers("/api/v1/internal/**").hasAnyRole("ADMIN", "CONTABILIDAD", "FINANZAS", "AUDITOR", "TRABAJADOR")
+
+                        .requestMatchers("/api/v1/gerencia/**").hasAnyRole("ADMIN","GERENTE")
 
                         // Prefijo general de administración
                         .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "TRABAJADOR", "FINANZAS", "CONTABILIDAD", "COORDINADOR_ACADEMICO", "AUDITOR")
@@ -150,7 +160,7 @@ public class SecurityConfig {
 
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Audit-PIN", "Stripe-Signature", "X-Requested-With", "X-Idempotency-Key", "X-Guest-Session-Token", "X-Chat-Session-Token"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Audit-PIN", "Stripe-Signature", "X-Requested-With", "X-Idempotency-Key", "X-Guest-Session-Token", "X-Chat-Session-Token", "X-Support-Token"));
         configuration.setAllowCredentials(true);
         configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition", "X-Idempotency-Key", "X-Guest-Session-Token"));
 

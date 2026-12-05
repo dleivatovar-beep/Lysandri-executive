@@ -32,19 +32,27 @@ public class TavilyWebSearchAdapter implements WebSearchPort {
     }
 
     @Override
-    public List<Resultado> buscar(String pregunta) {
-        if (!disponible()) return List.of();
+    public List<Resultado> buscar(String pregunta) { return consultar(pregunta, false).resultados(); }
+
+    @Override
+    public Busqueda buscarConRespuesta(String pregunta) { return consultar(pregunta, true); }
+
+    private Busqueda consultar(String pregunta, boolean incluirRespuesta) {
+        if (!disponible()) return new Busqueda(List.of(), null);
+        String consulta = incluirRespuesta
+                ? pregunta + " Responde en español de forma breve. Incluye todos los puntos que se preguntan." : pregunta;
         try {
             JsonNode respuesta = cliente.post().uri("/search")
                     .headers(headers -> headers.setBearerAuth(clave))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(Map.of("query", pregunta, "search_depth", "basic", "max_results", 4,
+                    .bodyValue(Map.of("query", consulta, "search_depth", "basic", "max_results", 4,
                             "language", "es", "topic", "general", "auto_parameters", false,
-                            "include_answer", false, "include_raw_content", false, "include_images", false))
-                    .retrieve().bodyToMono(JsonNode.class).timeout(Duration.ofSeconds(6))
-                    .retryWhen(reactor.util.retry.Retry.max(1).filter(TavilyWebSearchAdapter::esTransitorio)
+                            "include_answer", incluirRespuesta ? "basic" : false, "include_raw_content", false, "include_images", false,
+                            "include_usage", true))
+                    .retrieve().bodyToMono(JsonNode.class).timeout(Duration.ofSeconds(8))
+                    .retryWhen(reactor.util.retry.Retry.backoff(1, Duration.ofMillis(250)).maxBackoff(Duration.ofMillis(250)).jitter(0).filter(TavilyWebSearchAdapter::esTransitorio)
                             .onRetryExhaustedThrow((regla, estado) -> estado.failure())).block();
-            if (respuesta == null) return List.of();
+            if (respuesta == null) return new Busqueda(List.of(), null);
 
             Map<String, Resultado> resultados = new LinkedHashMap<>();
             for (JsonNode item : respuesta.path("results")) {
@@ -58,11 +66,27 @@ public class TavilyWebSearchAdapter implements WebSearchPort {
                         url, pasaje));
                 if (resultados.size() == 4) break;
             }
-            return List.copyOf(resultados.values());
+            String texto = incluirRespuesta && respuesta.path("answer").isTextual() ? respuesta.path("answer").asText().strip() : null;
+            return new Busqueda(List.copyOf(resultados.values()), texto);
         } catch (RuntimeException e) {
-            log.warn("La búsqueda web no devolvió resultados. Tipo de error: {}", e.getClass().getSimpleName());
-            throw new WebSearchUnavailableException("La búsqueda web no está disponible temporalmente.");
+            var motivo = clasificar(e);
+            log.warn("Fallo de búsqueda web: {} ({}).", motivo, e.getClass().getSimpleName());
+            throw new WebSearchUnavailableException("La búsqueda web no está disponible temporalmente.", motivo);
         }
+    }
+
+    private static WebSearchUnavailableException.Motivo clasificar(Throwable error) {
+        for (int i = 0; error != null && i < 8; i++, error = error.getCause()) {
+            if (error instanceof org.springframework.web.reactive.function.client.WebClientResponseException http) {
+                int estado = http.getStatusCode().value();
+                if (estado == 429 || estado == 432) return WebSearchUnavailableException.Motivo.CUOTA;
+                if (estado == 401 || estado == 403) return WebSearchUnavailableException.Motivo.CREDENCIALES;
+            }
+            if (error instanceof java.util.concurrent.TimeoutException) return WebSearchUnavailableException.Motivo.TIEMPO_ESPERA;
+            if (error instanceof org.springframework.web.reactive.function.client.WebClientRequestException)
+                return WebSearchUnavailableException.Motivo.CONEXION;
+        }
+        return WebSearchUnavailableException.Motivo.SERVICIO;
     }
 
     private static boolean esTransitorio(Throwable error) {

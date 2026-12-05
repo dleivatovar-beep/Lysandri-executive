@@ -1,0 +1,42 @@
+CORREO PARA RECUPERAR CUENTAS
+
+Remitente previsto: credencialesmyempresa@gmail.com
+
+Se dejó preparada una conexión por autorización de Google (OAuth).
+No usa la contraseña habitual de Gmail ni una contraseña de aplicación.
+El envío permanece apagado hasta completar la autorización de esa cuenta.
+
+DATOS QUE DEBE PREPARAR EL RESPONSABLE
+En Google Cloud: habilitar Gmail API, configurar la pantalla de consentimiento
+y crear un cliente OAuth. Autorizar la cuenta remitente con acceso de envío
+(https://www.googleapis.com/auth/gmail.send) y acceso sin conexión (offline).
+Obtener el ID del cliente, el secreto y el token de renovación.
+No guardar estos datos en GitHub ni enviarlos por chat.
+Google puede exigir verificaciones adicionales según la cuenta y la aplicación.
+Una aplicación externa en modo de prueba puede emitir tokens de renovación que
+caducan a los siete días. Para operar, revisar el estado de publicación y los
+requisitos de verificación de Google; no depender del modo de prueba.
+
+CONFIGURACIÓN EN WINDOWS
+Desde la carpeta del proyecto ejecutar:
+powershell -NoProfile -ExecutionPolicy Bypass -File backend/configurar-correo.ps1 -GoogleOAuth
+Las credenciales se guardan cifradas para el usuario actual de Windows.
+Reiniciar la plataforma después de configurar.
+
+CONFIGURACIÓN AL PUBLICAR
+CORREO_PROVEEDOR=gmail-oauth
+CORREO_INSTITUCIONAL_HABILITADO=true
+SPRING_MAIL_USERNAME=credencialesmyempresa@gmail.com
+GOOGLE_MAIL_CLIENT_ID=(cliente autorizado)
+GOOGLE_MAIL_CLIENT_SECRET=(secreto)
+GOOGLE_MAIL_REFRESH_TOKEN=(token de renovación)
+Configurar FRONTEND_URL y APP_RECOVERY_FRONTEND_URL con el dominio HTTPS real.
+El archivo cifrado de Windows no sirve para otro usuario o servidor; configurar
+allí las variables mediante el administrador de secretos del alojamiento.
+
+COMPROBACIÓN FINAL
+Solicitar recuperación para una cuenta existente con buzón accesible.
+Comprobar que llega el mensaje y abrir el enlace, cambiar la contraseña,
+verificar que la anterior deja de funcionar y que el enlace no se reutiliza.
+La aceptación de Gmail API no garantiza que el correo llegue a la bandeja
+principal: revisar también spam. Esta comprobación real sigue pendiente.

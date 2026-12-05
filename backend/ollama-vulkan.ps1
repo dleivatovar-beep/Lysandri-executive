@@ -7,6 +7,7 @@ function Stop-OllamaProyecto {
 }
 
 function Start-OllamaProyecto {
+    param([bool]$UsarVulkan = $true)
     $ejecutable = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
     if (-not (Test-Path -LiteralPath $ejecutable)) {
         Write-Warning 'Ollama no encontrado para Vulkan. Se usará la configuración habitual.'
@@ -32,7 +33,7 @@ function Start-OllamaProyecto {
         }
         $inicio.EnvironmentVariables['OLLAMA_HOST'] = "127.0.0.1:$puerto"
         $inicio.EnvironmentVariables['CUDA_VISIBLE_DEVICES'] = '-1'
-        $inicio.EnvironmentVariables['OLLAMA_VULKAN'] = '1'
+        $inicio.EnvironmentVariables['OLLAMA_VULKAN'] = $(if ($UsarVulkan) { '1' } else { '0' })
         $servidor = [Diagnostics.Process]::Start($inicio)
 
         $responde = $false
@@ -50,16 +51,17 @@ function Start-OllamaProyecto {
         $modelo = if ($env:OLLAMA_MODEL) { $env:OLLAMA_MODEL } else { 'llama3:latest' }
         $vector = if ($env:OLLAMA_EMBEDDING_MODEL) { $env:OLLAMA_EMBEDDING_MODEL } else { 'embeddinggemma:latest' }
         $permanencia = if ($env:OLLAMA_KEEP_ALIVE) { $env:OLLAMA_KEEP_ALIVE } else { '10m' }
-        $warmupChat = @{model = $modelo; prompt = ''; keep_alive = $permanencia} | ConvertTo-Json -Compress
-        $warmupVector = @{model = $vector; input = 'Lysandri Executive'; keep_alive = $permanencia} | ConvertTo-Json -Compress
+        $opcionesCarga = if ($UsarVulkan) { @{} } else { @{num_gpu=0} }
+        $warmupChat = @{model = $modelo; prompt = ''; stream = $false; keep_alive = $permanencia; options=$opcionesCarga} | ConvertTo-Json -Depth 4 -Compress
+        $warmupVector = @{model = $vector; input = 'Lysandri Executive'; keep_alive = $permanencia; options=$opcionesCarga} | ConvertTo-Json -Depth 4 -Compress
         Invoke-RestMethod "$url/api/generate" -Method Post -ContentType 'application/json' -TimeoutSec 18 -Body $warmupChat -ErrorAction Stop | Out-Null
         Invoke-RestMethod "$url/api/embed" -Method Post -ContentType 'application/json' -TimeoutSec 15 -Body $warmupVector -ErrorAction Stop | Out-Null
         $activos = (Invoke-RestMethod "$url/api/ps" -TimeoutSec 3 -ErrorAction Stop).models
-        $modeloGpu = $activos | Where-Object { $_.name -eq $modelo -and $_.size_vram -gt 0 }
-        if (-not $modeloGpu) { throw 'Ollama no cargó el modelo de chat en Vulkan.' }
+        $modeloListo = $activos | Where-Object { $_.name -eq $modelo -and (-not $UsarVulkan -or $_.size_vram -gt 0) }
+        if (-not $modeloListo) { throw 'Ollama no pudo precargar el modelo de chat.' }
         return [PSCustomObject]@{ Proceso = $servidor; Url = $url }
     } catch {
         Stop-OllamaProyecto $servidor
-        Write-Warning 'Vulkan no quedó disponible. Se usará la configuración habitual de Ollama.'
+        Write-Warning 'El servicio aislado no quedo disponible. Se usara la configuracion habitual de Ollama.'
     }
 }

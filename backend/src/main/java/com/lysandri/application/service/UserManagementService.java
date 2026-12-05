@@ -188,6 +188,8 @@ public class UserManagementService implements UserManagementUseCase {
     @Transactional
     public Usuario desactivarUsuario(Long id, String motivo, String ejecutadoPor) {
         Usuario existente = obtenerPorId(id);
+        if(existente.getEmail()!=null && ejecutadoPor!=null && existente.getEmail().equalsIgnoreCase(ejecutadoPor.trim()))
+            throw new IllegalStateException("No puedes desactivar la cuenta con la que has iniciado sesión.");
         if (existente.isBloqueadoAdmin() && !existente.isActivo()) {
             return existente;
         }

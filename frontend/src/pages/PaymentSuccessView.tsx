@@ -362,18 +362,18 @@ export const PaymentSuccessView: React.FC = () => {
                       <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 border border-slate-900" />
                     </div>
                     <div>
-                      <p className="font-bold text-white text-xs">Lic. Sofía Valdivia · Asesora Académica</p>
+                      <p className="font-bold text-white text-xs">Atención de Lysandri Executive</p>
                       <p className="text-[11px] text-slate-300">¿Deseas apoyo para verificar tu ingreso o tienes consultas sobre el inicio de clases?</p>
                     </div>
                   </div>
                   <a
-                    href={`https://wa.me/51954111044?text=${encodeURIComponent(`¡Hola Sofía! Acabo de completar el trámite para ${courseTitle} (Orden: ${order?.codigoOrden || 'N/A'}). Quisiera confirmar mis accesos al Campus Virtual.`)}`}
+                    href={`https://wa.me/51954111044?text=${encodeURIComponent(`Hola, Lysandri. Acabo de completar el trámite para ${courseTitle} (Orden: ${order?.codigoOrden || 'N/A'}). Quisiera confirmar mis accesos al Campus Virtual.`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white transition-all shadow-md shadow-emerald-600/20 active:scale-95"
                   >
                     <MessageCircle className="h-4 w-4" />
-                    <span>Chatear con Sofía</span>
+                    <span>Consultar por WhatsApp</span>
                   </a>
                 </div>
               </div>

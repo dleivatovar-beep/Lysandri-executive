@@ -48,15 +48,17 @@ public class SolicitudInformacionService implements SolicitudInformacionUseCase 
     @Transactional(readOnly = true)
     public SolicitudInformacion obtenerPorId(Long id) {
         return repository.buscarPorId(id)
-                .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada con ID: " + id));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND,"Solicitud no encontrada."));
     }
 
     @Override
     @Transactional
     public SolicitudInformacion actualizarEstado(Long id, String estado) {
         log.info("Actualizando estado de solicitud ID {} a {}", id, estado);
+        String normalizado=estado==null?"":estado.trim().toUpperCase(java.util.Locale.ROOT);
+        if(!java.util.Set.of("PENDIENTE","CONTACTADA","CERRADA").contains(normalizado))throw new IllegalArgumentException("Selecciona un estado válido: pendiente, contactada o cerrada.");
         SolicitudInformacion existente = obtenerPorId(id);
-        existente.setEstado(estado != null ? estado.trim().toUpperCase() : "PENDIENTE");
+        existente.setEstado(normalizado);
         return repository.guardar(existente);
     }
 

@@ -348,6 +348,78 @@ class ChatRagServiceTest {
         verify(historialRepository, never()).ultimaConsulta(anyString(), any());
     }
 
+    @Test
+    void definicionBreveDelCursoUsaSuDocumentoSinGenerarTexto() {
+        var curso = com.lysandri.domain.model.Programa.builder().idPrograma(4L)
+                .titulo("Metodologías Ágiles").activo(true).build();
+        when(programas.listarTodos()).thenReturn(List.of(curso));
+        when(programas.buscarPorId(4L)).thenReturn(java.util.Optional.of(curso));
+        when(documentos.buscarFicha(4L)).thenReturn(List.of(DocumentoChunk.builder()
+                .idDocumento(44L).idChunk(45L).idPrograma(4L)
+                .contenido("Implementación de Scrum, Kanban y principios Lean a escala.")
+                .metadata(java.util.Map.of("seccion", "Descripción registrada", "estado", "VIGENTE")).build()));
+        for (String pregunta : List.of("que es metodologias agiles", "Qué son Metodologías Ágiles?",
+                "de que trata el curso de Metodologías Ágiles?")) {
+            var r = chatRagService.procesarConsulta(new ChatRagUseCase.ChatRagCommand(pregunta, "breve", null, null));
+            assertTrue(r.respuesta().contains("Scrum, Kanban"));
+            assertEquals(44L, r.fuentes().get(0).idDocumento());
+            assertEquals(0, r.tokensUsados());
+        }
+        verifyNoInteractions(llmClientPort, vectorStorePort, webSearch);
+    }
+
+    @Test
+    void resumenBrevePrefiereModulosDelSilaboYConservaSuFuente() {
+        var curso = com.lysandri.domain.model.Programa.builder().idPrograma(4L)
+                .titulo("Metodologías Ágiles").activo(true).build();
+        when(programas.listarTodos()).thenReturn(List.of(curso));
+        when(programas.buscarPorId(4L)).thenReturn(java.util.Optional.of(curso));
+        when(documentos.buscarTemarios(4L)).thenReturn(List.of(DocumentoChunk.builder()
+                .idDocumento(90L).idPrograma(4L).contenido("1. Scrum: Trabajo incremental.\n2. Kanban: Visualización del flujo.").build()));
+        var r = chatRagService.procesarConsulta(new ChatRagUseCase.ChatRagCommand("que es metodologias agiles", "breve-silabo", null, null));
+        assertEquals("En Metodologías Ágiles trabajarás: Scrum; Kanban.", r.respuesta());
+        assertEquals(90L, r.fuentes().get(0).idDocumento());
+        verify(documentos, never()).buscarFicha(anyLong());
+        verifyNoInteractions(llmClientPort, vectorStorePort, webSearch);
+    }
+
+    @Test
+    void personaExternaNoGeneraPrimeroUnaRespuestaConElTemarioAjeno() {
+        when(webSearch.disponible()).thenReturn(true);
+        when(llmClientPort.generarEmbedding(anyString())).thenReturn(new float[]{1});
+        when(vectorStorePort.buscarSimilares(any(), anyInt(), anyDouble(), isNull())).thenReturn(List.of(
+                DocumentoChunk.builder().contenido("Módulos sobre gestión de equipos.").build()));
+        when(webSearch.buscar("quien es Ada Lovelace?")).thenReturn(List.of(
+                new com.lysandri.domain.ports.out.WebSearchPort.Resultado("Ada Lovelace", "https://ejemplo.test/ada", "Ada Lovelace fue matemática.")));
+        when(llmClientPort.completarChat(contains("hasta 25 palabras"), anyString(), eq(0.0), eq(256), anyMap()))
+                .thenReturn(new LlmClientPort.LlmCompletion("{\"respuesta\":\"Ada Lovelace fue matemática.\",\"fuentes\":[1]}", 10, 10, 20));
+        var r = chatRagService.procesarConsulta(new ChatRagUseCase.ChatRagCommand("quien es Ada Lovelace?", "externa-breve", null, null));
+        assertEquals("Ada Lovelace fue matemática.", r.respuesta());
+        assertEquals("https://ejemplo.test/ada", r.fuentes().get(0).url());
+        var repetida = chatRagService.procesarConsulta(new ChatRagUseCase.ChatRagCommand("quien es Ada Lovelace?", "otra-sesion", null, null));
+        assertEquals(r.respuesta(), repetida.respuesta());
+        assertEquals(0, repetida.tokensUsados());
+        verify(webSearch, times(1)).buscar("quien es Ada Lovelace?");
+        verify(llmClientPort, never()).completarChat(anyString(), anyString(), anyDouble());
+    }
+
+    @Test
+    void archivoAdministrativoRespondeDatosExactosSinGeneracion() {
+        var doc = DocumentoChunk.builder().idDocumento(91L).idChunk(92L)
+                .contenido("Programa: Gestión práctica | Duración (h): 8 | Modalidad: Virtual a tu ritmo | Requisito: Ninguno | Precio (USD): 45")
+                .metadata(java.util.Map.of("titulo", "Oferta de capacitación", "estado", "VIGENTE", "seccion", "Hoja Cursos")).build();
+        when(llmClientPort.generarEmbedding(anyString())).thenReturn(new float[]{1});
+        when(vectorStorePort.buscarSimilares(any(), anyInt(), anyDouble(), isNull())).thenReturn(List.of(doc));
+        when(documentos.buscarPorTitulo("Oferta de capacitación", 128)).thenReturn(List.of(doc));
+        var r=chatRagService.procesarConsulta(new ChatRagUseCase.ChatRagCommand(
+                "Según la Oferta de capacitación, cuánto cuesta Gestión práctica y cuántas horas dura?", "tabla", null, null));
+        assertTrue(r.respuesta().contains("USD 45. 8 horas"));
+        assertEquals(91L,r.fuentes().get(0).idDocumento());
+        assertEquals(0,r.tokensUsados());
+        verify(llmClientPort, never()).completarChat(anyString(),anyString(),anyDouble());
+        verifyNoInteractions(webSearch);
+    }
+
     @Mock
     private com.lysandri.domain.ports.out.WebSearchPort webSearch;
 
@@ -463,5 +535,15 @@ class ChatRagServiceTest {
 
         assertThrows(IllegalStateException.class, () -> chatRagService.procesarConsulta(command));
         verify(llmClientPort, never()).completarChat(anyString(), anyString(), anyDouble());
+    }
+
+    @Test void seguimientoDeAplicacionPermaneceEnElCursoYSusFuentes(){
+        when(historialRepository.ultimaConsulta("aplicar-equipo",null)).thenReturn(java.util.Optional.of(com.lysandri.domain.model.HistorialConsulta.builder().idPrograma(4L).build()));
+        when(programas.buscarPorId(4L)).thenReturn(java.util.Optional.of(com.lysandri.domain.model.Programa.builder().idPrograma(4L).titulo("Metodologías Ágiles").activo(true).build()));
+        when(llmClientPort.generarEmbedding(anyString())).thenReturn(new float[]{1});
+        when(vectorStorePort.buscarSimilares(any(),anyInt(),anyDouble(),eq(4L))).thenReturn(List.of());
+        chatRagService.procesarConsulta(new ChatRagUseCase.ChatRagCommand("Y cómo podría aplicarlo con mi equipo?","aplicar-equipo",null,null));
+        verify(historialRepository).guardar(argThat(h->Long.valueOf(4L).equals(h.getIdPrograma())));
+        verifyNoInteractions(webSearch);
     }
 }

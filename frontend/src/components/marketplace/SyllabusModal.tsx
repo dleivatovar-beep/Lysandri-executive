@@ -246,7 +246,7 @@ export const SyllabusModal: React.FC<SyllabusModalProps> = ({
               </div>
               <div>
                 <p className="font-semibold text-white text-xs">¿Dudas sobre si esta malla se ajusta a tu cargo?</p>
-                <p className="text-[10px] text-slate-400">Lic. Sofía Valdivia puede orientar tu plan de estudios por WhatsApp.</p>
+                <p className="text-[10px] text-slate-400">El equipo de Lysandri puede orientarte sobre los programas por WhatsApp.</p>
               </div>
             </div>
             <a

@@ -32,6 +32,21 @@ export const LoginView:
     const [tokenRecuperacion, setTokenRecuperacion] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('recuperar') || '');
     const [recuperando, setRecuperando] = useState(() => window.location.hash.includes('recuperar=') || new URLSearchParams(window.location.search).get('modo') === 'recuperar');
     useEffect(() => {
+      const recibirEnlace = () => {
+        const token = new URLSearchParams(window.location.hash.slice(1)).get('recuperar');
+        if (token) {
+          setTokenRecuperacion(token);
+          setRecuperando(true);
+        }
+      };
+      window.addEventListener('hashchange', recibirEnlace);
+      window.addEventListener('popstate', recibirEnlace);
+      return () => {
+        window.removeEventListener('hashchange', recibirEnlace);
+        window.removeEventListener('popstate', recibirEnlace);
+      };
+    }, []);
+    useEffect(() => {
       if (tokenRecuperacion) window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }, [tokenRecuperacion]);
 
@@ -96,7 +111,17 @@ export const LoginView:
       setPhone,
     ] = useState('');
 
-    const [registrationArea, setRegistrationArea] = useState('CLIENTE');
+    const [registrationArea,setRegistrationArea] = useState('CLIENTE');
+    const [registrationRoles,setRegistrationRoles]=useState<string[]>(['CLIENTE']);
+    const roleNames:Record<string,string>={CLIENTE:'Cliente Ejecutivo',ADMINISTRACION:'Administración',CONTABILIDAD:'Contabilidad',GERENCIA:'Gerencia'};
+    useEffect(()=>{
+      if(activeTab!=='register')return;
+      const controller=new AbortController();
+      void authService.opcionesRegistro(controller.signal).then(data=>{
+        if(!controller.signal.aborted)setRegistrationRoles(data.roles.filter(r=>r in roleNames));
+      }).catch(()=>{});
+      return ()=>controller.abort();
+    },[activeTab]);
     const [registrationPassword, setRegistrationPassword] = useState('');
     const [registrationPasswordAgain, setRegistrationPasswordAgain] = useState('');
     const [registrationConditions, setRegistrationConditions] = useState<CondicionesRegistro | null>();
@@ -342,21 +367,21 @@ export const LoginView:
             <div className="lx-login-mobile-brand lg:hidden"><img src={companyLogo} alt="" /><span>LYSANDRI <small>EXECUTIVE</small></span></div>
             <div className="lx-login-intro mb-7">
               <h2 className="lx-login-heading mb-2">
-                {recuperando ? (tokenRecuperacion ? 'Cambia tu contraseña.' : 'Recupera tu acceso.') : activeTab ===
+                {recuperando ? (tokenRecuperacion ? 'Cambia tu contraseña.' : 'Recupera tu cuenta.') : activeTab ===
                 'login'
                   ? 'Accede a tu cuenta.'
                   : 'Crea tu cuenta.'}
               </h2>
 
               <p>
-                {recuperando ? (tokenRecuperacion ? 'Elige una contraseña nueva para tu cuenta.' : 'Te enviaremos un enlace al correo de tu cuenta.') : activeTab ===
+                {recuperando ? (tokenRecuperacion ? 'Elige una nueva contraseña para volver a ingresar.' : 'Cambia tu contraseña o solicita ayuda si no la recuerdas.') : activeTab ===
                 'login'
                   ? 'Ingresa tus credenciales para continuar con tus programas.'
-                  : 'Completa tus datos y selecciona el tipo de acceso que necesitas.'}
+                  : 'Completa tus datos y elige el rol de tu cuenta.'}
               </p>
             </div>
 
-            {recuperando ? <RecuperarCuenta token={tokenRecuperacion} emailInicial={email} onCambio={logout}
+            {recuperando ? <RecuperarCuenta key={tokenRecuperacion || 'solicitud'} token={tokenRecuperacion} emailInicial={email} onCambio={logout}
               onBack={() => { setRecuperando(false); setTokenRecuperacion(''); setActiveTab('login'); setErrorMessage(''); window.history.replaceState(null, '', window.location.pathname); }} /> : <>
             {/* Pestañas */}
             <div className="lx-login-tabs mb-7 flex" aria-label="Tipo de acceso">
@@ -514,24 +539,10 @@ export const LoginView:
                     onChange={setPhone}
                     required
                   />
-
-                  <div className="lx-login-field">
-                    <label htmlFor="registrationArea" className="mb-1.5 block text-xs font-semibold">
-                      Área de acceso
-                    </label>
-                    <select
-                      id="registrationArea"
-                      value={registrationArea}
-                      onChange={(event) => { setRegistrationArea(event.target.value); setErrorMessage(''); }}
-                      className="h-12 w-full px-4 text-sm"
-                      required
-                    >
-                      <option value="CLIENTE">Cliente</option>
-                      <option value="ADMINISTRACION">Administración</option>
-                      <option value="CONTABILIDAD">Contabilidad</option>
-                      <option value="GERENCIA">Gerencia</option>
-                      <option value="DOCENCIA">Docencia</option>
-                      <option value="ESTUDIANTE">Ejecutivo / Estudiante</option>
+<div className="lx-login-field">
+                    <label htmlFor="registrationArea" className="mb-1.5 block text-xs font-semibold">Rol de la cuenta</label>
+                    <select id="registrationArea" value={registrationArea} onChange={event=>{setRegistrationArea(event.target.value);setErrorMessage('');setRegistrationMessage('');}} className="h-12 w-full px-4 text-sm" required disabled={isSubmitting}>
+                      {registrationRoles.map(role=><option key={role} value={role}>{roleNames[role]}</option>)}
                     </select>
                   </div>
 

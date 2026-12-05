@@ -22,6 +22,11 @@ import {
   Building2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { AdminCustomerSupport } from './AdminCustomerSupport';
+import { AdminAccountRecovery } from './AdminAccountRecovery';
+import { BookOpen, MessagesSquare, KeyRound, ArrowUpRight } from 'lucide-react';
+import { apiClient } from '../../services/api';
+import './requests-hub.css';
 
 import { getApiErrorMessage } from '../../services/authService';
 
@@ -82,7 +87,7 @@ const formatDate = (
   ).format(date);
 };
 
-export const AdminInformationRequests:
+const SolicitudesInformacionPanel:
   React.FC = () => {
     const [
       requests,
@@ -192,6 +197,7 @@ export const AdminInformationRequests:
               request.email,
               request.telefono,
               request.cargo,
+              request.empresa,
               request.mensaje,
             ]
               .join(' ')
@@ -337,7 +343,7 @@ export const AdminInformationRequests:
 
               <p>
                 Revisa y administra las
-                solicitudes de acceso por área. Después de validarlas, crea las cuentas autorizadas desde Usuarios.
+                consultas sobre programas y capacitación para empresas. Actualiza su seguimiento después de atenderlas.
               </p>
             </div>
           </div>
@@ -347,7 +353,7 @@ export const AdminInformationRequests:
               onClick={() =>
                 void loadRequests()
               }
-              disabled={isLoading}
+              disabled={isLoading || updatingId !== null || deletingId !== null}
               className="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-600 transition-colors hover:border-cyan-500/40 hover:text-cyan-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:text-slate-300"
             >
               <RefreshCw
@@ -393,7 +399,7 @@ export const AdminInformationRequests:
         </div>
 
         {errorMessage && (
-          <div className="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-300">
+          <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-300">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
 
             <span>
@@ -403,7 +409,7 @@ export const AdminInformationRequests:
         )}
 
         {successMessage && (
-          <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-600 dark:text-emerald-300">
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-600 dark:text-emerald-300">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
 
             <span>
@@ -461,7 +467,7 @@ export const AdminInformationRequests:
           <div className="flex min-h-72 items-center justify-center">
             <LoaderCircle className="h-8 w-8 animate-spin text-cyan-500" />
           </div>
-        ) : filteredRequests.length ===
+        ) : errorMessage && requests.length === 0 ? (<p role="status">No se pudo cargar la lista. Presiona Actualizar para volver a intentarlo.</p>) : filteredRequests.length ===
           0 ? (
           <div className="flex min-h-72 flex-col items-center justify-center rounded-3xl border border-dashed border-cyan-500/20 bg-white p-8 text-center dark:border-slate-800 dark:bg-[#0c111a]">
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-500">
@@ -502,8 +508,9 @@ export const AdminInformationRequests:
                   </div>
 
                   <div className="lx-admin-request-details">
+                    {request.empresa && <p><Building2 aria-hidden="true" /> Empresa: {request.empresa}</p>}
                     {request.cargo && (
-                      <p><Building2 aria-hidden="true" /> Área solicitada: {request.cargo}</p>
+                      <p><Building2 aria-hidden="true" /> Cargo o área: {request.cargo}</p>
                     )}
                     {request.telefono ? (
                       <a href={`tel:${request.telefono}`}><Phone aria-hidden="true" /> <span>{request.telefono}</span></a>
@@ -523,7 +530,7 @@ export const AdminInformationRequests:
                       <select
                         id={`status-${request.idSolicitud}`}
                         value={request.estado}
-                        disabled={updatingId === request.idSolicitud}
+                        disabled={isLoading || updatingId !== null || deletingId !== null}
                         aria-label={`Estado de seguimiento de ${request.nombreCompleto}`}
                         onChange={(event) => void handleStatusChange(request.idSolicitud, event.target.value as SolicitudInformacionEstado)}
                       >
@@ -548,7 +555,7 @@ export const AdminInformationRequests:
                   <button
                     type="button"
                     onClick={() => void handleDelete(request)}
-                    disabled={deletingId === request.idSolicitud}
+                    disabled={isLoading || updatingId !== null || deletingId !== null}
                     aria-label={`Eliminar solicitud de ${request.nombreCompleto}`}
                     title="Eliminar solicitud"
                     className="lx-admin-request-delete"
@@ -592,3 +599,36 @@ const SummaryCard:
       </article>
     );
   };
+
+type Bandeja = 'informacion' | 'atencion' | 'recuperacion';
+export const AdminInformationRequests: React.FC = () => {
+  const [tipo, setTipo] = useState<Bandeja>(() => new URLSearchParams(window.location.search).get('tipo') === 'recuperacion' ? 'recuperacion' : 'informacion');
+  const [pendientes, setPendientes] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    const actualizar = async () => {
+      try { const result = await apiClient.get<Array<{estado:string}>>('/admin/recuperaciones');
+        if (active) setPendientes(result.data.filter(item => item.estado === 'PENDIENTE').length);
+      } catch { if (active) setPendientes(null); }
+    };
+    void actualizar();
+    const timer = window.setInterval(() => { if (!document.hidden) void actualizar(); }, 45000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+  const bandejas = [
+    { id: 'informacion' as const, titulo: 'Información de programas', descripcion: 'Consultas sobre cursos y formación.', icono: BookOpen },
+    { id: 'atencion' as const, titulo: 'Atención al cliente', descripcion: 'Ayuda, seguimiento y consultas.', icono: MessagesSquare },
+    { id: 'recuperacion' as const, titulo: 'Recuperación de cuentas', descripcion: 'Revisa y autoriza el restablecimiento.', icono: KeyRound },
+  ];
+  return <div className="lx-requests-hub">
+    <div className="lx-requests-intro"><div><span className="lx-requests-eyebrow">CENTRO DE ATENCIÓN</span><h2>Bandejas de solicitudes</h2></div><p>Elige el tipo de solicitud que deseas atender.</p></div>
+    <div className="lx-requests-nav" role="group" aria-label="Tipo de solicitudes">
+      {bandejas.map(({id,titulo,descripcion,icono:Icon}) => <button key={id} type="button" aria-label={titulo} aria-pressed={tipo===id} onClick={() => setTipo(id)} className={`lx-requests-tab ${tipo===id?'is-active':''}`}>
+        <span className="lx-requests-tab-icon"><Icon size={21}/></span>
+        <span className="lx-requests-tab-copy"><strong>{titulo}</strong><small>{descripcion}</small>{id==='recuperacion' && pendientes!==null && pendientes>0 && <span className="lx-requests-count">{pendientes} {pendientes===1?'pendiente':'pendientes'}</span>}</span>
+        <ArrowUpRight size={17} className="lx-requests-tab-arrow"/>
+      </button>)}
+    </div>
+    {tipo==='informacion'?<SolicitudesInformacionPanel/>:tipo==='atencion'?<AdminCustomerSupport/>:<AdminAccountRecovery onPendientes={setPendientes}/>}
+  </div>;
+};

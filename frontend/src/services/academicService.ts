@@ -325,6 +325,22 @@ export const academicService = {
     return response.data;
   },
 
+  async updateEnrollment(id:number,usuarioId:number,programaId:number,revision:number):Promise<InscripcionResponse>{
+    return (await apiClient.put<InscripcionResponse>(`/inscripciones/${id}`,{usuarioId,programaId,revision})).data;
+  },
+  async deleteEnrollment(id:number,revision:number):Promise<void>{
+    await apiClient.delete(`/inscripciones/${id}`,{params:{revision}});
+  },
+  async getEnrollments(): Promise<InscripcionResponse[]> {
+    return (await apiClient.get<InscripcionResponse[]>('/inscripciones')).data;
+  },
+  async assignTeacher(id:number,docenteId:number,revision:number):Promise<InscripcionResponse>{
+    return (await apiClient.put<InscripcionResponse>(`/inscripciones/${id}/docente`,{docenteId,revision})).data;
+  },
+  async removeTeacher(id:number,revision:number):Promise<InscripcionResponse>{
+    return (await apiClient.delete<InscripcionResponse>(`/inscripciones/${id}/docente`,{params:{revision}})).data;
+  },
+
   async enroll(data: InscripcionRequest): Promise<InscripcionResponse> {
     const response = await apiClient.post<InscripcionResponse>('/inscripciones', data);
     return response.data;

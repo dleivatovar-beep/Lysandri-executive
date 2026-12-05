@@ -447,3 +447,6 @@
   .lx-checkout-dialog *, .lx-checkout-dialog *::before, .lx-checkout-dialog *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .lx-spinner { animation: none; }
 }
+
+.lx-voucher { flex: 1 1 100%; min-width: 0; }
+.lx-voucher p { color: #c3d5df; font-size: 12px; line-height: 1.6; margin: 8px 0; overflow-wrap: anywhere; }

@@ -30,6 +30,10 @@ public class EmailNotificationAdapter implements NotificationPort {
     @Value("${spring.mail.username:no-reply@lysandri.com}")
     private String fromEmail = "no-reply@lysandri.com";
 
+    @Value("${app.mail.enabled:true}")
+    private boolean envioHabilitado=true;
+    private void validarEnvio(){if(!envioHabilitado)throw new IllegalStateException("El correo institucional no está habilitado para envío.");}
+
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     @Override
@@ -39,6 +43,7 @@ public class EmailNotificationAdapter implements NotificationPort {
             String cursoTitulo,
             String moodlePassword,
             ComprobantePago comprobante) {
+        validarEnvio();
 
         Long idOrden = comprobante != null ? comprobante.getIdOrden() : null;
         String idRef = idOrden != null ? String.valueOf(idOrden) : Integer.toHexString(email != null ? email.trim().toLowerCase().hashCode() : 0);
@@ -106,6 +111,7 @@ public class EmailNotificationAdapter implements NotificationPort {
             String email,
             String password,
             ComprobantePago comprobante) {
+        validarEnvio();
 
         String fechaEmisionStr = comprobante != null && comprobante.getFechaEmision() != null
                 ? comprobante.getFechaEmision().format(DATE_FORMATTER)
@@ -208,6 +214,7 @@ public class EmailNotificationAdapter implements NotificationPort {
             String cursoTitulo,
             String username,
             String moodlePassword) {
+        validarEnvio();
 
         log.info("Preparando correo corporativo de bienvenida - Curso: {}, Empresa: {}", cursoTitulo, empresaNombre);
 
@@ -297,12 +304,14 @@ public class EmailNotificationAdapter implements NotificationPort {
 
     @Override
     public void enviarEnlaceActivacion(String email, String nombre, String enlaceActivacion) {
+        validarEnvio();
         String idIntentoFallback = "legacy-attempt-" + java.util.UUID.randomUUID();
         enviarEnlaceActivacion(email, nombre, enlaceActivacion, idIntentoFallback);
     }
 
     @Override
     public void enviarEnlaceActivacion(String email, String nombre, String enlaceActivacion, String idIntento) {
+        validarEnvio();
         String attemptId = (idIntento != null && !idIntento.isBlank()) ? idIntento.trim() : ("attempt-" + java.util.UUID.randomUUID());
         log.info("Preparando despacho seguro de correo de activación para intento: {}", attemptId);
 
@@ -426,6 +435,7 @@ public class EmailNotificationAdapter implements NotificationPort {
     }
     @Override
     public void enviarRecuperacion(String email, String nombre, String enlace) {
+        validarEnvio();
         try {
             MimeMessage mensaje = mailSender.createMimeMessage();
             MimeMessageHelper correo = new MimeMessageHelper(mensaje, true, "UTF-8");
@@ -449,6 +459,7 @@ public class EmailNotificationAdapter implements NotificationPort {
     }
     @Override
     public void enviarAvisoCuenta(String email, String tipo) {
+        validarEnvio();
         try {
             var mensaje = mailSender.createMimeMessage();
             var correo = new MimeMessageHelper(mensaje, false, "UTF-8");

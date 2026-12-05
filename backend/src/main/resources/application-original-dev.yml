@@ -41,5 +41,8 @@ purchase:
     enabled: true
 
 app:
+  transferencia-local:
+    enabled: false
   internal-registration:
     enabled: true
+    local-enabled: true

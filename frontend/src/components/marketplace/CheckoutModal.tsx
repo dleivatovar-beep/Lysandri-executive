@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './checkout-modal.css';
+import { VoucherWhatsApp } from './VoucherWhatsApp';
 import {
   X,
   Lock,
@@ -17,7 +18,6 @@ import {
   Check,
   MessageCircle,
   ArrowRight,
-  ExternalLink,
   CheckCircle2,
   HeartHandshake,
 } from 'lucide-react';
@@ -63,6 +63,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   }, [items, playbook]);
 
   const activePlaybook = selectedItems[0] || playbook || null;
+  const verificacionLocal = selectedItems.some(item => item.verificacionTransferencia === true);
   const programaNoDisponible = selectedItems.find((item) => !isPlaybookPurchasable(item));
   const compraHabilitada = selectedItems.length > 0 && !programaNoDisponible;
   const isPracticeOrder = selectedItems.length > 0 && selectedItems.every((item) =>
@@ -123,8 +124,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   // Estado posterior al registro de orden manual
   const [ordenRegistradaCodigo, setOrdenRegistradaCodigo] = useState<string | null>(null);
-  const [ordenRegistradaMetodo, setOrdenRegistradaMetodo] = useState<string | null>(null);
+  const [, setOrdenRegistradaMetodo] = useState<string | null>(null);
   const [ordenEsPractica, setOrdenEsPractica] = useState(false);
+  useEffect(() => { if (ordenRegistradaCodigo?.startsWith('LOCAL-')) setOrdenEsPractica(true); }, [ordenRegistradaCodigo]);
 
   // Estado para formulario incrustado de izipay Online y ciclo de vida de Krypton SDK
   const [izipayData, setIzipayData] = useState<{
@@ -520,6 +522,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     const scope = getBuyerScope();
     const existingIntent = storeService.getCheckoutIntent(scope, selectionKey);
+    if (!verificacionLocal && existingIntent?.codigoOrden?.startsWith('LOCAL-')) {
+      storeService.clearCheckoutIntent(scope, selectionKey);
+      setOrdenRegistradaCodigo(null);
+      setOrdenRegistradaMetodo(null);
+      setOrdenEsPractica(false);
+      return;
+    }
     if (existingIntent) {
       if (existingIntent.email) setEmail(existingIntent.email);
       if (existingIntent.nombreCompleto) setNombreCompleto(existingIntent.nombreCompleto);
@@ -536,7 +545,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setOrdenRegistradaCodigo(null);
       setOrdenRegistradaMetodo(null);
     }
-  }, [isOpen, selectionKey, user, email]);
+  }, [isOpen, selectionKey, user, email, verificacionLocal]);
 
   if (!isOpen || selectedItems.length === 0 || !activePlaybook) return null;
 
@@ -570,7 +579,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setErrorMessage('');
 
     if (!nombreCompleto.trim() || nombreCompleto.trim().length < 3) {
-      setErrorMessage('Por favor ingresa tus nombres y apellidos para emitir tu certificación oficial.');
+      setErrorMessage('Ingresa tus nombres y apellidos para identificar tu inscripción.');
       return false;
     }
 
@@ -823,6 +832,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         numeroDocumento: numeroDocumento.trim(),
         nombreFacturacion: tipoComprobante === 'FACTURA' ? razonSocial.trim() : nombreCompleto.trim(),
         metodoPago: metodoTecnico,
+        verificacionLocal,
         claveIdempotencia: key,
         guestSessionToken: guestToken,
       });
@@ -852,6 +862,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
       setOrdenRegistradaCodigo(response.codigoOrden);
       setOrdenRegistradaMetodo(nombreVisible);
+      setOrdenEsPractica(response.verificacionLocal === true);
     } catch (err: any) {
       // Bloquear estrictamente la apertura de WhatsApp si no hay orden confirmada por backend
       const mensaje =
@@ -866,29 +877,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   };
 
-  const handleOpenWhatsAppForRegisteredOrder = () => {
-    if (!ordenRegistradaCodigo) return;
-
-    const programasTexto = selectedItems.length === 1
-      ? selectedItems[0].title
-      : selectedItems.map((p, idx) => `${idx + 1}. ${p.title} (${p.currency || 'Moneda no disponible'} ${p.price ?? 'Precio no disponible'})`).join('\n   ');
-
-    const message =
-      `¡Hola Lysandri! He registrado mi orden de matrícula:\n\n` +
-      `📋 *Código de Orden:* ${ordenRegistradaCodigo}\n` +
-      `🎓 *Programa(s):* ${selectedItems.length > 1 ? '\n   ' : ''}${programasTexto}\n` +
-      `💳 *Método de Pago:* ${ordenRegistradaMetodo || 'Transferencia Bancaria'}\n` +
-      `💵 *Monto Total:* ${priceAmount} ${priceCurrency}\n\n` +
-      `📌 *Datos del Titular / Comprobante:*\n` +
-      `- *Nombres:* ${nombreCompleto.trim()}\n` +
-      `- *Correo:* ${email.trim()}\n` +
-      `- *Teléfono:* ${telefono.trim() || 'No especificado'}\n` +
-      `- *Comprobante:* ${tipoComprobante} (${numeroDocumento.trim()})\n` +
-      (tipoComprobante === 'FACTURA' && razonSocial.trim() ? `- *Razón Social:* ${razonSocial.trim()}\n` : '') +
-      `\nAdjunto mi comprobante de abono bancario para la verificación de nuestro equipo administrativo y posterior activación de credenciales en Moodle.`;
-
-    window.open(`https://wa.me/51954111044?text=${encodeURIComponent(message)}`, '_blank');
-  };
+  const voucherMessage = `Hola, soy ${nombreCompleto.trim()}. Quisiera enviar mi comprobante de transferencia para ${selectedItems.map(p => p.title).join(', ')}.\n\n` +
+    `Orden: ${ordenRegistradaCodigo}\nImporte de la orden: ${priceAmount} ${priceCurrency}\n\n` +
+    '¿Podrían revisar el abono y confirmarme cuando el pago esté validado? Gracias.';
 
   const cuentasActivas = cuentasBancarias.filter((c) => c.activo && c.numeroCuenta && c.moneda?.toUpperCase() === priceCurrency);
 
@@ -914,7 +905,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div className="lx-checkout-course">
             <p className="lx-checkout-kicker">
               <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: '4px' }} />
-              {isPracticeOrder ? 'Inscripción de práctica' : compraHabilitada ? 'Inscripción al programa' : 'Información de inscripción · Pendiente de habilitación'}
+              {verificacionLocal ? 'Verificación de compra · Prueba' : isPracticeOrder ? 'Inscripción de práctica' : compraHabilitada ? 'Inscripción al programa' : 'Información de inscripción'}
             </p>
             <h2 id="checkout-dialog-title">
               {selectedItems.length === 1
@@ -924,8 +915,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </div>
 
           <div className="lx-checkout-price">
-            <strong>{priceCurrency === 'USD' ? `$${priceAmount}` : priceCurrency === 'PEN' ? `S/ ${priceAmount}` : 'Precio no disponible'}</strong>
-            <span>{`${priceCurrency}${compraHabilitada ? '' : ' · Precio referencial, no aprobado para cobro'}`}</span>
+            <strong>{(activePlaybook.precioAprobado === true || verificacionLocal) && activePlaybook.price != null ? (priceCurrency === 'USD' ? `$${priceAmount}` : priceCurrency === 'PEN' ? `S/ ${priceAmount}` : 'Consultar precio') : 'Consultar precio'}</strong>
+            <span>{verificacionLocal ? `${priceCurrency} · Importe referencial` : activePlaybook.precioAprobado === true ? priceCurrency : 'Consulta las condiciones de inscripción'}</span>
           </div>
 
           <button
@@ -1014,19 +1005,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div className="lx-advisor-box">
             <GraduationCap size={18} />
             <div style={{ flex: 1 }}>
-              <strong>Lic. Sofía Valdivia · Coordinadora de Admisiones</strong>
+              <strong>Atención de Lysandri Executive</strong>
               <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#9eb0bc' }}>
-                «¡Hola! Te acompaño en tu inscripción. Con izipay Online tus accesos se aprovisionan una vez confirmada la notificación segura de pago (IPN). En transferencias bancarias, nuestro equipo administrativo verifica el comprobante para dar de alta tus accesos.»
+                Consulta las condiciones de inscripción y los medios habilitados. El equipo revisará tu pago y el acceso académico que corresponda a tu programa.
               </p>
               <div style={{ display: 'flex', gap: '12px', marginTop: '6px', fontSize: '10px', color: '#8da2af', flexWrap: 'wrap' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#34d399' }}>
-                  <CheckCircle2 size={12} /> Acompañamiento 1-a-1
+                  <CheckCircle2 size={12} /> Orientación de inscripción
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#53cbe5' }}>
-                  <GraduationCap size={12} /> Alta en Moodle tras confirmación
+                  <GraduationCap size={12} /> Seguimiento de acceso
                 </span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#c084fc' }}>
-                  <ShieldCheck size={12} /> Certificación oficial con QR
+                  <ShieldCheck size={12} /> Atención al cliente
                 </span>
               </div>
             </div>
@@ -1044,7 +1035,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <CheckCircle2 size={22} style={{ color: '#34d399', flexShrink: 0, marginTop: '2px' }} />
                 <div style={{ flex: 1 }}>
-                  <h4>{ordenEsPractica ? 'Inscripción de práctica guardada' : '¡Orden Registrada en el Sistema Lysandri!'}</h4>
+                  <h4>{ordenEsPractica ? 'Verificación de transferencia guardada' : '¡Orden Registrada en el Sistema Lysandri!'}</h4>
                   <p style={{ margin: '4px 0 8px', fontSize: '12px', fontFamily: 'monospace', color: '#6ee7b7' }}>
                     {ordenEsPractica ? 'Código de práctica:' : 'Código Oficial:'}{' '}
                     <strong style={{ fontSize: '16px', color: '#ffffff' }}>{ordenRegistradaCodigo}</strong>
@@ -1055,7 +1046,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     ) : (
                     <>Tu orden se encuentra en estado <strong style={{ color: '#fbbf24', fontFamily: 'monospace' }}>PENDIENTE_PAGO</strong>.
                         Por favor remite tu comprobante de abono bancario indicando este código.
-                        Nuestro equipo administrativo validará el abono en cuenta bancaria antes de activar tus credenciales en el Campus Virtual.</>
+                        Nuestro equipo revisará el abono y te confirmará el pago. Los accesos y el comprobante de venta se gestionan por separado.</>
                     )}
                   </p>
                   <div style={{ background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', padding: '10px', fontSize: '11px', marginBottom: '12px' }}>
@@ -1075,16 +1066,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     </>}
                   </div>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {!ordenEsPractica && <button
-                      type="button"
-                      onClick={handleOpenWhatsAppForRegisteredOrder}
-                      className="lx-checkout-whatsapp-action"
-                      style={{ marginTop: 0, flex: '1 1 200px' }}
-                    >
-                      <MessageCircle size={16} />
-                      <span>Enviar Comprobante por WhatsApp</span>
-                      <ExternalLink size={14} />
-                    </button>}
+                    {!ordenEsPractica && <VoucherWhatsApp key={ordenRegistradaCodigo} message={voucherMessage} />}
                     <button
                       type="button"
                       onClick={handleStartNewOrder}
@@ -1131,7 +1113,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <div>
                     <h3 id="checkout-customer-heading">{isPracticeOrder ? '1. Datos de contacto' : '1. Datos del Alumno y Facturación'}</h3>
                     <p>
-                      {isPracticeOrder ? 'Se usarán para identificar el registro de práctica.' : 'Emisión oficial de diploma directivo y comprobante fiscal SUNAT.'}
+                      {isPracticeOrder ? 'Se usarán para identificar el registro de práctica.' : 'Datos para identificar tu inscripción y coordinar su atención.'}
                     </p>
                   </div>
                 </div>
@@ -1149,7 +1131,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       onChange={(e) => setNombreCompleto(e.target.value)}
                       placeholder="Ej. Carlos Alberto Mendoza Alarcón"
                     />
-                    <small>{isPracticeOrder ? 'Nombre de referencia para el registro.' : 'Así figurará exactamente en tu diploma directivo con código QR y LinkedIn.'}</small>
+                    <small>{isPracticeOrder ? 'Nombre de referencia para el registro.' : 'Escribe tu nombre completo tal como figura en tu documento.'}</small>
                   </div>
 
                   <div className="lx-field">
@@ -1225,7 +1207,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       inputMode="numeric"
                       value={numeroDocumento}
                       onChange={handleDocumentoChange}
-                      placeholder={tipoComprobante === 'BOLETA' ? 'Ej. 45892147' : 'Ej. 20609812451'}
+                      placeholder={tipoComprobante === 'BOLETA' ? 'Ej. 45892147' : 'Ej. Por configurar'}
                     />
                   </div>
 
@@ -1303,7 +1285,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <button
                     type="button"
                     aria-pressed={paymentMethod === 'IZIPAY'}
-                    disabled={!izipayDisponible}
+                    disabled={!izipayDisponible || verificacionLocal || selectedItems.some(item => item.pagoOnlineDisponible === false)}
                     className={paymentMethod === 'IZIPAY' ? 'is-selected' : ''}
                     onClick={() => setPaymentMethod('IZIPAY')}
                   >
@@ -1316,6 +1298,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     type="button"
                     aria-pressed={paymentMethod === 'YAPE_PLIN'}
                     className={paymentMethod === 'YAPE_PLIN' ? 'is-selected' : ''}
+                    disabled={verificacionLocal}
                     onClick={() => setPaymentMethod('YAPE_PLIN')}
                   >
                     <Smartphone size={18} />
@@ -1480,49 +1463,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <img className="lx-yape-logo" src={yapeLogo} alt="Yape" />
                     </div>
 
-                    <div className="lx-account-row">
-                      <div>
-                        <small>Número de celular oficial</small>
-                        <strong>941 238 905</strong>
-                        <small>Titular: LYSANDRI S.A.C. · RUC: 20609812451</small>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('941238905', 'yape-num')}
-                        aria-label="Copiar número de pago"
-                      >
-                        {copiedKey === 'yape-num' ? <Check size={16} /> : <Copy size={16} />}
-                        <span>{copiedKey === 'yape-num' ? 'Copiado' : 'Copiar'}</span>
-                      </button>
-                    </div>
-
-                    <p className="lx-payment-note">
-                      Monto a abonar: <strong>{priceCurrency === 'PEN' ? 'S/' : '$'} {priceAmount} {priceCurrency}</strong>
-                    </p>
-
-                    <p style={{ fontSize: '11px', color: '#8da2af', margin: '10px 0 14px' }}>
-                      Al presionar el botón, el backend registrará tu orden oficial en estado <strong style={{ color: '#fbbf24' }}>PENDIENTE_PAGO</strong> y te asignará un código único para que adjuntes tu voucher. La activación en Moodle se realizará tras la verificación administrativa.
-                    </p>
-
-                    <button
-                      type="button"
-                      disabled={isSubmitting || !compraHabilitada}
-                      onClick={() => handleManualOrderRegistration('YAPE', 'Yape / Plin')}
-                      className="lx-checkout-primary-action"
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <LoaderCircle size={17} className="lx-spinner" />
-                          <span>Registrando orden en el servidor...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Smartphone size={16} />
-                          <span>Registrar Orden y Continuar con Voucher</span>
-                          <ArrowRight size={16} />
-                        </>
-                      )}
-                    </button>
+                    <p>Consulta con Administración para confirmar el número de pago autorizado y la moneda antes de realizar un abono.</p>
+                    <a href="https://wa.me/51954111044" target="_blank" rel="noopener noreferrer" className="lx-checkout-primary-action">Consultar medios de pago</a>
                   </div>
                 )}
 
@@ -1532,7 +1474,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <div className="lx-method-intro">
                       <div>
                         <h4>Transferencia Bancaria Oficial</h4>
-                        <p>Titular: <strong>LYSANDRI S.A.C.</strong> · RUC: <strong>20609812451</strong></p>
+                        <p>Usa únicamente los datos y la moneda de una cuenta habilitada.</p>
                       </div>
                       <span className="lx-secure-mark font-mono">
                         {priceCurrency === 'PEN' ? 'S/' : '$'} {priceAmount} {priceCurrency}
@@ -1561,7 +1503,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                               )}
                               <div className="lx-bank-details">
                                 <strong className="font-bold text-xs">{cta.banco}</strong>
-                                <small>{cta.tipoCuenta} · {cta.moneda}</small>
+                                <small>{cta.moneda === 'USD' ? 'Dólares americanos (USD)' : cta.moneda === 'PEN' ? 'Soles (PEN)' : cta.moneda}</small>
+                                <small>Titular: {cta.titular}</small>
                                 {cta.numeroCuenta && (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
                                     <strong style={{ fontSize: '11px', color: '#f1f6f8' }}>{cta.numeroCuenta}</strong>
@@ -1641,7 +1584,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <HeartHandshake size={18} style={{ color: '#34d399' }} />
               <div>
                 <strong style={{ color: '#ffffff' }}>¿Deseas atención personalizada o pago corporativo?</strong>
-                <p style={{ margin: 0, color: '#8da2af', fontSize: '10px' }}>Un asesor académico de Lysandri te asiste en tiempo real por WhatsApp.</p>
+                <p style={{ margin: 0, color: '#8da2af', fontSize: '10px' }}>El equipo de Lysandri te orienta sobre inscripción y medios de pago.</p>
               </div>
             </div>
             <a

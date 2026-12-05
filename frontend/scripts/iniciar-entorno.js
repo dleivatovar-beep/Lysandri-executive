@@ -27,6 +27,8 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const modoSandbox = process.argv.includes('--pmv') || process.argv.includes('--sandbox');
+const perfilOperacion = modoSandbox ? 'sandbox' : 'operacion';
 
 // Directorios base del proyecto
 export const FRONTEND_DIR = path.resolve(__dirname, '..');
@@ -408,7 +410,7 @@ export async function esperarDisponibilidadPostgres({
     // 2. Ejecutar verificación autenticada de iniciar-backend.ps1
     const psScript = scriptPath.replace(/\\/g, '/');
     const originalArg = originalDev ? ' -UsarBaseOriginal' : '';
-    const profileArg = originalDev ? ' -Perfil original-dev,sandbox' : '';
+    const profileArg = originalDev ? ` -Perfil original-dev,${perfilOperacion}` : '';
     const verifyCmd = `powershell -ExecutionPolicy Bypass -File "${psScript}" -SoloVerificarBaseDatos${originalArg}${profileArg} -CloneHost "${cloneHost}" -ClonePort ${clonePort} -CloneDatabase "${cloneDatabase}"`;
 
     const remainingMs = timeoutMs - (Date.now() - startTime);
@@ -1041,7 +1043,7 @@ export async function ejecutarSoloVerificar({
   } else {
     const psScript = INICIAR_BACKEND_SCRIPT.replace(/\\/g, '/');
     const originalArg = originalDev ? ' -UsarBaseOriginal' : '';
-    const profileArg = originalDev ? ' -Perfil original-dev,sandbox' : '';
+    const profileArg = originalDev ? ` -Perfil original-dev,${perfilOperacion}` : '';
     const verifyCmd = `powershell -ExecutionPolicy Bypass -File "${psScript}" -SoloVerificarBaseDatos${originalArg}${profileArg}`;
     const verifyRes = runCmdFn(verifyCmd, { timeout: 10000 });
     if (!verifyRes.success) {
@@ -2350,12 +2352,12 @@ export async function iniciarEntorno({
     expectedPort: dbTarget.port,
     expectedDb: dbTarget.database,
     expectedProfile: dbTarget.profile,
-    requiredProfiles: process.argv.includes('--pmv') ? ['sandbox', 'pmv'] : ['sandbox'],
+    requiredProfiles: process.argv.includes('--pmv') ? ['sandbox', 'pmv'] : [perfilOperacion],
     allowOriginalDatabase: originalDev,
   });
   if (backendIdent.activo) {
     if (backendIdent.esNuestro) {
-      logOk(`Backend ya activo y verificado (PID ${backendIdent.pid}, perfiles '${dbTarget.profile},sandbox', base ${dbTarget.host}:${dbTarget.port}/${dbTarget.database}). Se reutiliza.`);
+      logOk(`Backend ya activo y verificado (PID ${backendIdent.pid}, perfiles '${dbTarget.profile},${perfilOperacion}', base ${dbTarget.host}:${dbTarget.port}/${dbTarget.database}). Se reutiliza.`);
       backendReused = true;
       if (estadoJar.desactualizado) {
         logWarn(`Existen modificaciones en el código fuente posteriores al JAR (${path.basename(estadoJar.archivo)}). Recompile cuando desee aplicar cambios.`);
@@ -2389,9 +2391,9 @@ export async function iniciarEntorno({
       logOk('Artefacto backend compilado y verificado correctamente.');
     }
 
-    logInfo(`Iniciando proceso Java local con perfiles ${dbTarget.profile},sandbox en puerto 8080...`);
+    logInfo(`Iniciando proceso Java local con perfiles ${dbTarget.profile},${perfilOperacion} en puerto 8080...`);
     const psScript = INICIAR_BACKEND_SCRIPT.replace(/\\/g, '/');
-    const psArgs = ['-ExecutionPolicy', 'Bypass', '-File', psScript, '-Perfil', `${dbTarget.profile},sandbox${process.argv.includes('--pmv') ? ',pmv' : ''}`, '-HttpPort', '8080'];
+    const psArgs = ['-ExecutionPolicy', 'Bypass', '-File', psScript, '-Perfil', `${dbTarget.profile},${perfilOperacion}${process.argv.includes('--pmv') ? ',pmv' : ''}`, '-HttpPort', '8080'];
     if (originalDev) psArgs.push('-UsarBaseOriginal');
 
     let backendEarlyExit = false;

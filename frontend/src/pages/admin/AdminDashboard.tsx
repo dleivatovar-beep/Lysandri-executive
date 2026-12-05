@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 
 import { getApiErrorMessage } from '../../services/authService';
+import {useAuth} from '../../context/AuthContext';
 import { academicService } from '../../services/academicService';
 import { ProgramEditorModal } from '../../components/admin/ProgramEditorModal';
 import { NeutralCover } from '../../components/common/NeutralCover';
@@ -121,6 +122,10 @@ export const AdminDashboard: React.FC<
     ProgramaResponse[]
   >([]);
 
+  const {user:sessionUser}=useAuth();
+  const [userStatus,setUserStatus]=useState<'ACTIVAS'|'DESACTIVADAS'|'TODAS'>('ACTIVAS');
+  const [pendingUserId,setPendingUserId]=useState<number|null>(null);
+  const [userFeedback,setUserFeedback]=useState<{kind:'success'|'error';message:string}|null>(null);
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] =
     useState(true);
@@ -227,17 +232,20 @@ export const AdminDashboard: React.FC<
   };
 
   const handleDeleteUser = async (user: UsuarioResponse) => {
-    const confirm = window.confirm(
-      `¿Estás seguro de que deseas eliminar al usuario "${user.nombres} ${user.apellidos}"?\nEsta acción no se puede deshacer.`
-    );
-    if (!confirm) return;
-
-    try {
-      await academicService.deleteUser(user.idUser);
-      await loadData();
-    } catch (error) {
-      alert('Error al eliminar el usuario: ' + getApiErrorMessage(error));
+    if(pendingUserId!==null || user.activo===false)return;
+    if(user.idUser===sessionUser?.id){
+      setUserFeedback({kind:'error',message:'No puedes desactivar la cuenta con la que has iniciado sesión.'});return;
     }
+    const name=`${user.nombres} ${user.apellidos}`.trim();
+    if(!window.confirm(`¿Desactivar la cuenta de "${name}"?\nSe bloqueará su acceso y se conservará su historial.`))return;
+    setPendingUserId(user.idUser);setUserFeedback(null);
+    try {
+      await academicService.deleteUser(user.idUser,'Desactivación desde el directorio de usuarios');
+      setUsers(previous=>previous.map(item=>item.idUser===user.idUser?{...item,activo:false}:item));
+      setUserFeedback({kind:'success',message:`La cuenta de ${name} quedó desactivada. Ya no puede iniciar sesión.`});
+    } catch(error) {
+      setUserFeedback({kind:'error',message:getApiErrorMessage(error)});
+    } finally {setPendingUserId(null);}
   };
 
   const handleSaveUser = async (userData: Partial<UsuarioResponse> & { passw?: string }) => {
@@ -334,6 +342,8 @@ export const AdminDashboard: React.FC<
 
   const filteredUsers = users.filter((user) => {
     if (!user) return false;
+    if(userStatus==='ACTIVAS' && user.activo===false)return false;
+    if(userStatus==='DESACTIVADAS' && user.activo!==false)return false;
     const completeName = `${user.nombres || ''} ${user.apellidos || ''}`.toLowerCase();
     const email = (user.email || '').toLowerCase();
     const rol = (user.rol || '').toLowerCase();
@@ -399,6 +409,9 @@ export const AdminDashboard: React.FC<
           <span>{section === 'users' ? 'Nuevo usuario' : 'Nuevo programa'}</span>
         </button>
       </header>
+      {userFeedback&&<div role={userFeedback.kind==='error'?'alert':'status'} className={`fixed bottom-5 right-5 z-50 flex max-w-md items-start gap-3 rounded-xl border p-4 shadow-xl ${userFeedback.kind==='error'?'border-rose-500 bg-slate-950 text-rose-200':'border-emerald-500 bg-slate-950 text-emerald-100'}`}>
+        <p className="text-sm">{userFeedback.message}</p><button type="button" onClick={()=>setUserFeedback(null)} aria-label="Cerrar aviso" className="shrink-0"><X className="h-4 w-4"/></button>
+      </div>}
 
       {section === 'programs' ? (
         <div className="lx-admin-metric-strip" aria-label="Resumen de programas">
@@ -466,10 +479,15 @@ export const AdminDashboard: React.FC<
         <div className="lx-admin-register-toolbar">
           <div className="lx-admin-register-title">
             <h2>{section === 'programs' ? 'Registro de programas' : 'Directorio de usuarios'}</h2>
-            <span>{section === 'programs' ? programs.length : users.length} registros</span>
+            <span>{section === 'programs' ? filteredPrograms.length : filteredUsers.length} registros</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {section==='users'&&<label className="flex items-center gap-2 text-xs">Estado
+              <select aria-label="Estado de las cuentas" value={userStatus} onChange={e=>setUserStatus(e.target.value as typeof userStatus)} className="h-10 rounded-lg border border-slate-600 bg-transparent px-3">
+                <option value="ACTIVAS">Activas</option><option value="DESACTIVADAS">Desactivadas</option><option value="TODAS">Todas</option>
+              </select>
+            </label>}
             <div className="relative flex-1 md:w-64">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
@@ -518,6 +536,8 @@ export const AdminDashboard: React.FC<
             users={filteredUsers}
             onEditUser={handleEditUser}
             onDeleteUser={handleDeleteUser}
+            currentUserId={sessionUser?.id}
+            pendingUserId={pendingUserId}
           />
         ) : (
           <ProgramsTable
@@ -602,12 +622,16 @@ interface UsersTableProps {
   users: UsuarioResponse[];
   onEditUser: (user: UsuarioResponse) => void;
   onDeleteUser: (user: UsuarioResponse) => void;
+  currentUserId?:number;
+  pendingUserId:number|null;
 }
 
 const UsersTable: React.FC<UsersTableProps> = ({
   users,
   onEditUser,
   onDeleteUser,
+  currentUserId,
+  pendingUserId,
 }) => {
   if (users.length === 0) {
     return (
@@ -642,6 +666,8 @@ const UsersTable: React.FC<UsersTableProps> = ({
                 <div className="lx-user-name-line">
                   <h3>{displayName || 'Usuario sin nombre'}</h3>
                   <span className={`lx-user-role lx-user-role-${String(user.rol).toLowerCase()}`}>{roleLabel}</span>
+                  <span className={`rounded border px-2 py-0.5 text-[10px] ${user.activo===false?'border-slate-600 text-slate-400':'border-emerald-700 text-emerald-400'}`}>{user.activo===false?'Desactivada':'Activa'}</span>
+                  {user.idUser===currentUserId&&<span className="text-[10px] text-cyan-400">Tu cuenta</span>}
                 </div>
                 <p className="lx-user-id" title={`ID #${user.idUser}`}>Cuenta #{user.idUser}</p>
               </div>
@@ -668,11 +694,12 @@ const UsersTable: React.FC<UsersTableProps> = ({
               <button
                 type="button"
                 onClick={() => onDeleteUser(user)}
-                title="Eliminar usuario"
-                aria-label={`Eliminar a ${displayName || 'este usuario'}`}
-                className="lx-user-delete"
+                title={user.idUser===currentUserId?'Esta es la cuenta de tu sesión actual':user.activo===false?'Cuenta desactivada':'Desactivar cuenta'}
+                aria-label={`Desactivar a ${displayName || 'este usuario'}`}
+                disabled={user.activo===false || user.idUser===currentUserId || pendingUserId!==null}
+                className="lx-user-delete disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                {pendingUserId===user.idUser?<LoaderCircle className="h-3.5 w-3.5 animate-spin"/>:<Trash2 className="h-3.5 w-3.5" />}
               </button>
             </div>
           </article>
@@ -690,6 +717,7 @@ interface CorporateAreaConfig {
 }
 
 const REGISTRATION_AREAS: CorporateAreaConfig[] = [
+  {id: 'GERENCIA',label: 'Gerencia',role: 'GERENTE',desc: 'Consulta de indicadores y resumen de operaciones.'},
   {
     id: 'ADMINISTRACION',
     label: 'Administración',

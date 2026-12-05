@@ -32,6 +32,10 @@ public class ChatRagService implements ChatRagUseCase {
     private final ProgramRepositoryPort programas;
     private final DocumentoRepositoryPort documentos;
     private final WebSearchPort webSearch;
+    private final AtencionClienteService atencionCliente;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private CondicionesComercialesService condicionesComerciales;
+    private final ConsultasWebRecientes webRecientes = new ConsultasWebRecientes();
 
     private static final int TOP_K = 4;
     private static final int LONGITUD_CONSULTA_EXTENSA = 120;
@@ -73,7 +77,19 @@ public class ChatRagService implements ChatRagUseCase {
     @Override
     public ChatRagResponse procesarConsulta(ChatRagCommand solicitud) {
         long startTime = System.currentTimeMillis();
+        var atencion = atencionCliente == null ? null : atencionCliente.responder(solicitud);
+        if (atencion != null) {
+            long latencia=System.currentTimeMillis()-startTime;
+            guardarHistorialAuditoria(solicitud,atencion.respuesta(),List.of("atencion_cliente"),0,0,(int)latencia);
+            return new ChatRagResponse(atencion.respuesta(),atencion.fuentes(),0,latencia,atencion.acciones());
+        }
         ChatRagCommand command = resolverContexto(solicitud);
+        var comercial = condicionesComerciales == null ? null : condicionesComerciales.responder(command);
+        if(comercial!=null) {
+            long latencia=System.currentTimeMillis()-startTime;
+            guardarHistorialAuditoria(command,comercial.respuesta(),List.of("condiciones_comerciales"),0,0,(int)latencia);
+            return new ChatRagResponse(comercial.respuesta(),comercial.fuentes(),0,latencia,comercial.acciones());
+        }
         log.info("Procesando consulta RAG. Sesión: {}, Programa: {}", command.sesionId(), command.idPrograma());
 
         String saludo = java.text.Normalizer.normalize(command.pregunta(), java.text.Normalizer.Form.NFD)
@@ -97,14 +113,34 @@ public class ChatRagService implements ChatRagUseCase {
             directa = buscarComparacionProgramas(command);
             var temario = directa == null ? ConsultaTemario.buscar(command.pregunta(), this::programasActivos, documentos) : null;
             if (directa == null) directa = temario == null ? buscarDatoCurso(command) : new RespuestaDirecta(temario.respuesta(), temario.fuentes());
+            if (directa == null) directa = buscarResumenCurso(command);
             if (directa == null) directa = buscarMalla(command);
             if (directa == null) directa = buscarContenidoDocumentado(command);
         }
-        List<DocumentoChunk> fragmentosRelevantes = directa == null
-                ? buscarFragmentos(command) : directa.fuentes();
+        long inicioBusqueda = System.nanoTime();
+        List<DocumentoChunk> recuperados = directa == null ? buscarFragmentos(command) : directa.fuentes();
+        var tabla = directa == null && recuperados != null && !recuperados.isEmpty()
+                ? ConsultaTablaDocumental.buscar(command.pregunta(), recuperados, documentos) : null;
+        if (tabla != null) directa = new RespuestaDirecta(tabla.texto(), tabla.fuentes());
+        var faq = directa == null && recuperados != null
+                ? RespuestaFaqDocumentada.buscar(command.pregunta(), command.idPrograma(), recuperados) : null;
+        if (faq != null) directa = new RespuestaDirecta(faq.getContenido(), List.of(faq));
+        List<DocumentoChunk> fragmentosRelevantes = tabla != null ? tabla.fuentes()
+                : faq != null ? List.of(faq) : priorizarDocumento(command.pregunta(), recuperados);
+        log.info("RAG búsqueda: {} ms; fragmentos: {}; respuesta directa: {}",
+                (System.nanoTime() - inicioBusqueda) / 1_000_000,
+                fragmentosRelevantes == null ? 0 : fragmentosRelevantes.size(), directa != null);
 
         if (fragmentosRelevantes == null || fragmentosRelevantes.isEmpty()) {
             return resolverSinEvidencia(command, startTime, permiteWeb(command), 0, 0);
+        }
+
+        // Una coincidencia vectorial ajena no necesita una primera redacción para descartarse.
+        String entidad = ConsultaWeb.temaBreve(command.pregunta());
+        if (directa == null && entidad != null && permiteWeb(command)
+                && fragmentosRelevantes.stream().noneMatch(fuente ->
+                    menciona(RespuestaBreve.normalizar(fuente.getContenido()), entidad))) {
+            return resolverSinEvidencia(command, startTime, true, 0, 0);
         }
 
         String respuestaBreve = directa == null
@@ -114,9 +150,12 @@ public class ChatRagService implements ChatRagUseCase {
             respuestaBreve = RespuestaBreve.catalogo(command.pregunta(), fragmentosRelevantes, programasActivos());
         }
         boolean permiteWeb = respuestaBreve == null && permiteWeb(command);
+        long inicioRedaccion = System.nanoTime();
         LlmClientPort.LlmCompletion completion = respuestaBreve != null
                 ? new LlmClientPort.LlmCompletion(respuestaBreve, 0, 0, 0)
                 : generarRespuesta(command.pregunta(), fragmentosRelevantes, permiteWeb);
+        log.info("RAG redacción: {} ms; tokens generados: {}", (System.nanoTime() - inicioRedaccion) / 1_000_000,
+                completion.tokensCompletion());
         if (ConsultaWeb.sinEvidencia(completion.textoRespuesta())) {
             return resolverSinEvidencia(command, startTime, permiteWeb, completion.tokensPrompt(), completion.tokensCompletion());
         }
@@ -157,12 +196,23 @@ public class ChatRagService implements ChatRagUseCase {
         );
     }
 
+    private static List<DocumentoChunk> priorizarDocumento(String pregunta, List<DocumentoChunk> fuentes) {
+        if (fuentes == null || fuentes.isEmpty()) return fuentes;
+        String consulta = RespuestaBreve.normalizar(pregunta);
+        var nombradas = fuentes.stream().filter(f -> {
+            String titulo = RespuestaBreve.normalizar(dato(f, "titulo"));
+            return titulo.length() >= 8 && menciona(consulta, titulo);
+        }).toList();
+        return nombradas.isEmpty() ? fuentes : nombradas;
+    }
+
     private ChatRagCommand resolverContexto(ChatRagCommand solicitud) {
         if (solicitud.idPrograma() != null || RespuestaBreve.esConsultaCatalogo(solicitud.pregunta())) return solicitud;
         String pregunta = normalizar(solicitud.pregunta());
         boolean seguimiento = pregunta.matches(
                 "^(?:y )?(?:cuanto (?:cuesta|vale|dura)(?: ese curso| ese programa)?|(?:cual es )?su (?:precio|duracion)|"
-                + "que (?:voy a aprender|aprendere|temas incluye)(?: ese curso)?|(?:cual es )?el temario(?: de ese curso)?)$");
+                + "que (?:voy a aprender|aprendere|temas incluye)(?: ese curso)?|(?:cual es )?el temario(?: de ese curso)?|"
+                + "como (?:podria|puedo) (?:aplicarlo|aplicarla|aplicar lo aprendido)(?: con (?:mi|el) equipo)?)$");
         if (seguimiento && solicitud.sesionId() != null) {
             var anterior = historialRepository.ultimaConsulta(solicitud.sesionId(), solicitud.idUsuario());
             Long id = anterior.map(HistorialConsulta::getIdPrograma).orElse(null);
@@ -180,7 +230,7 @@ public class ChatRagService implements ChatRagUseCase {
     }
 
     private boolean permiteWeb(ChatRagCommand command) {
-        if (!webSearch.disponible() || !ConsultaWeb.permite(command.pregunta(), command.idPrograma())) return false;
+        if (!ConsultaWeb.permite(command.pregunta(), command.idPrograma()) || !webSearch.disponible()) return false;
         String pregunta = normalizar(command.pregunta());
         return programasActivos().stream().noneMatch(curso -> menciona(pregunta, normalizar(curso.getTitulo())));
     }
@@ -191,7 +241,10 @@ public class ChatRagService implements ChatRagUseCase {
         if (permiteWeb) {
             sinRespuesta = "No encontré información suficiente en internet para confirmar ese dato. Puedes reformular la pregunta.";
             try {
-                var respuesta = ConsultaWeb.responder(command.pregunta(), webSearch, llmClientPort);
+                long inicioWeb = System.nanoTime();
+                var respuesta = webRecientes.consultar(command.pregunta(),
+                        () -> ConsultaWeb.responder(command.pregunta(), webSearch, llmClientPort));
+                log.info("Consulta web: {} ms; respuesta verificada: {}", (System.nanoTime() - inicioWeb) / 1_000_000, respuesta != null);
                 if (respuesta != null) {
                     long latencia = System.currentTimeMillis() - inicio;
                     int entrada = tokensEntrada + respuesta.uso().tokensPrompt();
@@ -201,8 +254,14 @@ public class ChatRagService implements ChatRagUseCase {
                     return new ChatRagResponse(respuesta.texto(), respuesta.citas(), entrada + salida, latencia);
                 }
             } catch (com.lysandri.exception.WebSearchUnavailableException e) {
-                log.warn("Fallo temporal de búsqueda web; sesión {}.", command.sesionId());
-                sinRespuesta = "No pude completar la consulta en internet en este momento. Inténtalo de nuevo.";
+                log.warn("Fallo de búsqueda web: {}; sesión {}.", e.getMotivo(), command.sesionId());
+                sinRespuesta = switch (e.getMotivo()) {
+                    case CUOTA -> "La búsqueda web alcanzó el límite del servicio. La administración debe revisar los créditos disponibles.";
+                    case CREDENCIALES -> "La conexión de búsqueda web necesita una revisión de su configuración por Administración.";
+                    case TIEMPO_ESPERA -> "La búsqueda en internet tardó más de lo esperado. Inténtalo de nuevo en unos segundos.";
+                    case CONEXION -> "No pude conectar con el servicio de búsqueda. Inténtalo de nuevo en unos segundos.";
+                    case SERVICIO -> "No pude completar la consulta en internet en este momento. Inténtalo de nuevo.";
+                };
             } catch (RagUnavailableException e) {
                 log.warn("Fallo del modelo al redactar la respuesta web; sesión {}.", command.sesionId());
                 sinRespuesta = "La búsqueda terminó, pero no pude redactar una respuesta verificable. Inténtalo de nuevo.";
@@ -355,8 +414,47 @@ public class ChatRagService implements ChatRagUseCase {
         return respuesta == null ? null : new RespuestaDirecta(respuesta, mallas);
     }
 
+    private RespuestaDirecta buscarResumenCurso(ChatRagCommand command) {
+        if (command.idPrograma() == null) return null;
+        var curso = programas.buscarPorId(command.idPrograma()).filter(Programa::isActivo).orElse(null);
+        if (curso == null) return null;
+        String pregunta = normalizar(command.pregunta());
+        String titulo = normalizar(curso.getTitulo());
+        var consulta = Pattern.compile("^(?:que es|que son|de que trata|en que consiste) (.+)$").matcher(pregunta);
+        if (!consulta.matches()) return null;
+        String objeto = consulta.group(1).replaceFirst("^(?:el )?(?:curso|programa)(?: de)? ", "");
+        if (!objeto.equals(titulo)) return null;
+        var temarios = documentos.buscarTemarios(command.idPrograma());
+        if (temarios.size() == 1) {
+            var modulos = RespuestaBreve.modulos(temarios.get(0).getContenido());
+            if (!modulos.isEmpty()) {
+                return new RespuestaDirecta("En " + curso.getTitulo() + " trabajarás: "
+                        + modulos.stream().map(RespuestaBreve.Modulo::titulo).collect(Collectors.joining("; "))
+                        + ".", temarios);
+            }
+        }
+        var fuentes = documentos.buscarFicha(command.idPrograma()).stream()
+                .filter(fuente -> command.idPrograma().equals(fuente.getIdPrograma())
+                        && "Descripción registrada".equals(dato(fuente, "seccion"))
+                        && "VIGENTE".equals(dato(fuente, "estado"))
+                        && fuente.getContenido() != null && !fuente.getContenido().isBlank())
+                .toList();
+        if (fuentes.size() != 1) return null;
+        return new RespuestaDirecta("El curso " + curso.getTitulo() + " aborda: "
+                + fuentes.get(0).getContenido().strip(), fuentes);
+    }
+
     private RespuestaDirecta buscarMalla(ChatRagCommand command) {
         String pregunta = normalizar(command.pregunta());
+        if(command.idPrograma()!=null && pregunta.matches("^(?:y )?como (?:podria|puedo) (?:aplicarlo|aplicarla|aplicar lo aprendido)(?: con (?:mi|el) equipo)?$")){
+            var curso=programas.buscarPorId(command.idPrograma()).filter(Programa::isActivo).orElse(null);
+            if(curso!=null){
+                var fuentes=documentos.buscarTemarios(curso.getIdPrograma());
+                if(fuentes.size()==1){var texto=RespuestaBreve.malla(curso.getTitulo(),fuentes.get(0).getContenido(),true);
+                    if(texto!=null)return new RespuestaDirecta(texto,fuentes);
+                }
+            }
+        }
         var aprendizaje = PREGUNTA_APRENDIZAJE.matcher(pregunta);
         var modulos = PREGUNTA_MODULOS.matcher(pregunta);
         boolean reconoceAprendizaje = aprendizaje.matches();

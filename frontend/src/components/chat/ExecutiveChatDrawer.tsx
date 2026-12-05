@@ -1,12 +1,17 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { X, ArrowUp, FileText, RefreshCw } from 'lucide-react';
 import { Playbook } from '../../types';
-import { storeService, RagCitation } from '../../services/storeService';
+import { storeService, RagCitation, ChatAction } from '../../services/storeService';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
+import {useAuth} from '../../context/AuthContext';
 import thinkingRobot from '../../assets/robot-pensando.png';
 import '../marketplace/editorial-overlays.css';
+import './customer-support.css';
+import {CustomerSupportPanel, SupportPanelState} from './CustomerSupportPanel';
+import {CategoriaSoporte, RecepcionSoporte} from '../../services/customerSupportService';
 
 interface ChatMessage {
+  acciones?: ChatAction[];
   id: string;
   sender: 'user' | 'ia';
   text: string;
@@ -42,6 +47,8 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
   activePlaybook = null,
   onClearContext,
 }) => {
+  const {token:currentAuthToken}=useAuth();
+  const requestGeneration=useRef(0);
   const [sesionId, setSesionId] = useState<string>(() =>
     typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
@@ -53,26 +60,38 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
     {
       id: 'welcome',
       sender: 'ia',
-      text: 'Hola. ¿Qué te gustaría saber de nuestros cursos?',
+      text: 'Hola. Te ayudo con nuestros cursos, pagos y acceso a la plataforma. Qué necesitas?',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
+  const [areaConsulta,setAreaConsulta]=useState<'CURSOS'|'ATENCION'>('CURSOS');
+  const [panelSoporte,setPanelSoporte]=useState<SupportPanelState|null>(null);
+  const [seguimientos,setSeguimientos]=useState<Record<string,string|null>>(()=>{
+    try {
+      const value=JSON.parse(sessionStorage.getItem('lysandri_soporte_seguimientos')||'{}');
+      if(!value||typeof value!=='object'||Array.isArray(value))return {};
+      return Object.fromEntries(Object.entries(value).filter(([ref,token])=>/^ATC-[A-F0-9]{12}$/.test(ref)&&(token===null||typeof token==='string'))) as Record<string,string|null>;
+    } catch{return {};}
+  });
   const [inputQuestion, setInputQuestion] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleNewConversation = () => {
+    requestGeneration.current++;
+    setIsLoading(false);
     const newSession = typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
       : `chat-session-${Date.now()}`;
     setSesionId(newSession);
     setSessionToken(null);
     setLastFailedQuestion(null);
+    setPanelSoporte(null);
     setInputQuestion('');
     setMessages([
       {
         id: 'welcome',
         sender: 'ia',
-        text: 'Hola. ¿Qué te gustaría saber de nuestros cursos?',
+        text: 'Hola. Te ayudo con nuestros cursos, pagos y acceso a la plataforma. Qué necesitas?',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ]);
@@ -83,11 +102,12 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
   const dialogRef = useDialogAccessibility<HTMLDivElement>(isOpen && !integrado, () => onClose?.());
 
   // Reiniciar la conversación de forma segura si cambia el usuario o el estado de autenticación
-  const currentAuthToken = typeof window !== 'undefined' ? localStorage.getItem('lysandri_token') : null;
   const lastAuthTokenRef = useRef<string | null>(currentAuthToken);
   useEffect(() => {
     if (currentAuthToken !== lastAuthTokenRef.current) {
       lastAuthTokenRef.current = currentAuthToken;
+      setSeguimientos({});
+      sessionStorage.removeItem('lysandri_soporte_seguimientos');
       handleNewConversation();
     }
   }, [currentAuthToken]);
@@ -133,15 +153,17 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
     setMessages((prev) => [...prev, userMsg]);
     setInputQuestion('');
     setIsLoading(true);
+    const generation=++requestGeneration.current;
 
     try {
       const response = await storeService.consultarAsistenteRag(
         q,
-        activePlaybook ? activePlaybook.programId : undefined,
+        activePlaybook && areaConsulta === 'CURSOS' ? activePlaybook.programId : undefined,
         sesionId,
         sessionToken || undefined
       );
 
+      if(generation!==requestGeneration.current)return;
       if (response.sesionId) {
         setSesionId(response.sesionId);
       }
@@ -153,6 +175,7 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
         id: `ia-${Date.now()}`,
         sender: 'ia',
         text: response.respuesta,
+        acciones: response.acciones,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         fuentes: response.fuentes && response.fuentes.length > 0 ? response.fuentes : undefined,
         tokensUsados: response.tokensUsados,
@@ -161,6 +184,7 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
 
       setMessages((prev) => [...prev, iaMsg]);
     } catch (err: any) {
+      if(generation!==requestGeneration.current)return;
       setLastFailedQuestion(q);
       const errorMsg: ChatMessage = {
         id: `error-${Date.now()}`,
@@ -170,12 +194,35 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
       };
       setMessages((prev) => [...prev, errorMsg]);
     } finally {
-      setIsLoading(false);
+      if(generation===requestGeneration.current)setIsLoading(false);
     }
   };
 
 
-  const samplePrompts = activePlaybook
+  const activarAccion=(accion:ChatAction)=>{
+    if(accion.tipo==='ENLACE'&&accion.destino?.startsWith('/')&&!accion.destino.startsWith('//')) {window.location.assign(accion.destino);return;}
+    if(accion.tipo==='SOLICITUD')setPanelSoporte({tipo:'SOLICITUD',categoria:(accion.categoria||'GENERAL') as CategoriaSoporte,
+      mensaje:(activePlaybook?`Curso: ${activePlaybook.title}.\n`:'')+(messages.filter(m=>m.sender==='user').slice(-1)[0]?.text||'')});
+    if(accion.tipo==='MIS_COMPRAS'||accion.tipo==='MIS_SOLICITUDES')setPanelSoporte({tipo:accion.tipo,invitados:seguimientos});
+    if(accion.tipo==='SEGUIMIENTO'&&accion.destino)setPanelSoporte({tipo:'SEGUIMIENTO',referencia:accion.destino,token:seguimientos[accion.destino]});
+  };
+  const solicitudCreada=(r:RecepcionSoporte)=>{
+    setSeguimientos(prev=>{
+      const actualizados={...prev,[r.referencia]:r.tokenSeguimiento||null};
+      try{sessionStorage.setItem('lysandri_soporte_seguimientos',JSON.stringify(actualizados));}catch{/* El seguimiento actual continúa en memoria. */}
+      return actualizados;
+    });setPanelSoporte(null);
+    setMessages(prev=>[...prev,{id:`ia-soporte-${Date.now()}`,sender:'ia',text:`Tu solicitud ${r.referencia} quedó registrada. Puedes revisar su estado y la respuesta del equipo en Ver seguimiento.`,
+      timestamp:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),acciones:[{tipo:'SEGUIMIENTO',etiqueta:'Ver seguimiento',destino:r.referencia}]}]);
+  };
+  const samplePrompts = areaConsulta==='ATENCION' ? [
+    {label:'Inscripciones',question:'Cómo me inscribo en un curso?'},
+    {label:'Pagos',question:'Ya pagué, dónde envío mi comprobante?'},
+    {label:'Acceso',question:'No puedo entrar a mi cuenta, qué hago?'},
+    {label:'Aula virtual',question:'Dónde encuentro mis clases y materiales?'},
+    {label:'Certificados',question:'Cómo solicito mi certificado?'},
+    {label:'Atención humana',question:'Necesito hablar con una persona'},
+  ] : activePlaybook
     ? [
         { label: 'Precio', question: '¿Cuánto cuesta este curso?' },
         { label: 'Duración', question: '¿Cuánto dura?' },
@@ -204,7 +251,7 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
           <ChatRobot state={robotState} />
           <div>
             <h2 id={titleId}>Asistente Lysandri</h2>
-            <p>Consulta sobre programas</p>
+            <p>Cursos y atención al cliente</p>
           </div>
         </div>
 
@@ -213,7 +260,6 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
             type="button"
             onClick={handleNewConversation}
             className="lx-chat-reset"
-            disabled={isLoading}
             aria-label="Nueva conversación"
             title="Iniciar una nueva conversación independiente"
           >
@@ -230,6 +276,11 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
             <X className="h-5 w-5" />
           </button>}
         </div>
+      </div>
+
+      <div className="lx-chat-modes" role="group" aria-label="Tipo de consulta">
+        <button type="button" aria-pressed={areaConsulta==='CURSOS'} onClick={()=>setAreaConsulta('CURSOS')}>Cursos</button>
+        <button type="button" aria-pressed={areaConsulta==='ATENCION'} onClick={()=>setAreaConsulta('ATENCION')}>Atención al cliente</button>
       </div>
 
       {/* Active Context Banner */}
@@ -253,7 +304,7 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
 
       {/* Messages Area */}
       <div ref={panelMensajes} role="log" aria-label="Mensajes del asistente" aria-live="polite" aria-relevant="additions" aria-busy={isLoading} className="lx-chat-messages">
-        {messages.map((msg) => (
+        {!panelSoporte && messages.map((msg) => (
           <div
             key={msg.id}
             className={`lx-chat-message lx-chat-message-${msg.sender}`}
@@ -282,6 +333,8 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
                 </details>
               )}
 
+              {msg.acciones && <div className="lx-chat-actions">{msg.acciones.map((a,i)=><button type="button" key={i} disabled={isLoading} onClick={()=>activarAccion(a)}>{a.etiqueta}</button>)}</div>}
+
               {msg.id.startsWith('error-') && lastFailedQuestion && (
                 <div className="mt-2 pt-2 border-t border-slate-800">
                   <button
@@ -299,6 +352,7 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
           </div>
         ))}
 
+        {panelSoporte && <CustomerSupportPanel key={`${panelSoporte.tipo}-${panelSoporte.referencia||panelSoporte.categoria||''}`} panel={panelSoporte} onClose={()=>setPanelSoporte(null)} onCreated={solicitudCreada}/>}
         {isLoading && (
           <div className="lx-chat-loading">
             <span className="lx-thinking-robot" aria-hidden="true">
@@ -311,13 +365,13 @@ export const ExecutiveChatDrawer: React.FC<ExecutiveChatDrawerProps> = ({
       </div>
 
       {/* Quick Prompts */}
-      <div className="lx-chat-quick" role="group" aria-label="Consultas sugeridas">
+      {!panelSoporte && <div className="lx-chat-quick" role="group" aria-label="Consultas sugeridas">
         {samplePrompts.map(({ label, question }) => (
           <button key={label} type="button" disabled={isLoading} onClick={() => handleSend(question)}>
             {label}
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Input Box */}
       <div className="lx-chat-composer">

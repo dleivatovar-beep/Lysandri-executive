@@ -52,6 +52,9 @@ export interface ProgramaEjecutivo {
   origin?: 'BACKEND' | 'SAMPLE';
   activo?: boolean;
   precioAprobado?: boolean;
+  verificacionTransferencia?: boolean;
+  transferenciaDisponible?: boolean;
+  pagoOnlineDisponible?: boolean;
   esGratuito?: boolean;
   moodleVerificado?: boolean;
   disponibleParaCompra?: boolean;
@@ -161,6 +164,9 @@ export interface ProgramaResponse {
   desvincularMoodle?: boolean;
   activo?: boolean;
   precioAprobado?: boolean;
+  verificacionTransferencia?: boolean;
+  transferenciaDisponible?: boolean;
+  pagoOnlineDisponible?: boolean;
   esGratuito?: boolean;
   disponibleParaCompra?: boolean;
   motivoNoDisponible?: string;
@@ -194,6 +200,9 @@ export interface InscripcionResponse {
   tituloPrograma: string;
   fechaInscripcion: string;
   estado: string;
+  docenteId?: number | null;
+  nombreDocente?: string | null;
+  revision?: number;
 }
 
 export interface EstudianteInscritoResponse {

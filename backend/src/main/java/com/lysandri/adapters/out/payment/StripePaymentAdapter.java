@@ -24,7 +24,7 @@ import java.util.Arrays;
  */
 @Slf4j
 @Component("stripePaymentAdapter")
-@Profile("!test")
+@Profile("!test & !prod & !production & !operacion")
 public class StripePaymentAdapter implements PaymentPort {
 
     private final String apiKey;

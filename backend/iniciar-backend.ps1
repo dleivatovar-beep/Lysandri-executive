@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Script reproducible y estricto de arranque seguro del backend Lysandri Executive.
 .DESCRIPTION
@@ -377,15 +377,22 @@ if ($env:TEST_CAPTURE_JAVA_ARGS_FILE) {
 }
 
 $ollamaProyecto = $null
-if ($env:LYSANDRI_OLLAMA_VULKAN -eq '1' -and -not $env:OLLAMA_URL -and
+if ($env:LYSANDRI_OLLAMA_VULKAN -in @('0', '1') -and -not $env:OLLAMA_URL -and
     $Perfil -match '(^|,)(original-dev|clone)(,|$)' -and $Perfil -notmatch '(^|,)(prod|production)(,|$)') {
     . (Join-Path $PSScriptRoot 'ollama-vulkan.ps1')
-    $ollamaProyecto = Start-OllamaProyecto
+    $usarVulkanProyecto = $env:LYSANDRI_OLLAMA_VULKAN -eq '1'
+    $ollamaProyecto = Start-OllamaProyecto -UsarVulkan $usarVulkanProyecto
     if ($ollamaProyecto) {
         $env:OLLAMA_URL = $ollamaProyecto.Url
-        $env:OLLAMA_GPU_LAYERS = '-1'
-        Write-Host '  -> Ollama local listo con Vulkan.' -ForegroundColor Green
+        $env:OLLAMA_GPU_LAYERS = $(if ($usarVulkanProyecto) { '-1' } else { '0' })
+        Write-Host '  -> Ollama local precargado y listo para consultas.' -ForegroundColor Green
     }
+}
+
+if (-not $ollamaProyecto -and ($env:LLM_PROVIDER -eq 'ollama' -or -not $env:LLM_PROVIDER) -and
+    $Perfil -match '(^|,)(original-dev|clone)(,|$)' -and $Perfil -notmatch '(^|,)(prod|production)(,|$)') {
+    . (Join-Path $PSScriptRoot 'calentar-modelos.ps1')
+    Initialize-ModelosLysandri
 }
 
 try {

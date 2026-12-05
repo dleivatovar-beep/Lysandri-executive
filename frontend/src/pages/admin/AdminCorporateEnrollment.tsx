@@ -31,7 +31,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
   const [selectedProgramId, setSelectedProgramId] = useState<number | ''>('');
   const [selectedRequestId, setSelectedRequestId] = useState<number | ''>('');
   const [empresaNombre, setEmpresaNombre] = useState('');
-  const [enviarCredencialesEmail, setEnviarCredencialesEmail] = useState(true);
+  const [enviarCredencialesEmail, setEnviarCredencialesEmail] = useState(false);
   const [notasAdmin, setNotasAdmin] = useState('');
 
   // Modo de ingreso: 'table' | 'paste'
@@ -56,20 +56,19 @@ export const AdminCorporateEnrollment: React.FC = () => {
     setErrorMessage('');
     try {
       const [progs, reqs] = await Promise.all([
-        academicService.getPrograms(),
-        informationRequestService.getAll().catch(() => []),
+        academicService.getAllProgramsAdmin(),
+        informationRequestService.getAll(),
       ]);
-      setPrograms(progs);
-      if (progs.length > 0 && !selectedProgramId) {
-        setSelectedProgramId(progs[0].idPrograma);
-      }
+      const activos=progs.filter(p=>p.activo!==false);
+      setPrograms(activos);
+      setSelectedProgramId(prev=>prev || activos[0]?.idPrograma || '');
       setRequests(reqs);
     } catch (err: any) {
       setErrorMessage(getApiErrorMessage(err));
     } finally {
       setIsLoadingInitial(false);
     }
-  }, [selectedProgramId]);
+  }, []);
 
   useEffect(() => {
     void loadInitialData();
@@ -87,26 +86,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
     if (req) {
       if (req.empresa) setEmpresaNombre(req.empresa);
       if (req.idPrograma) setSelectedProgramId(req.idPrograma);
-      if (req.nombres || req.nombreCompleto) {
-        // Pre-llenar primer colaborador si la tabla está vacía
-        const nameParts = (req.nombreCompleto || '').split(' ');
-        const nom = req.nombres || nameParts[0] || '';
-        const ape = req.apellidos || nameParts.slice(1).join(' ') || '';
-        setColaboradores((prev) => {
-          if (prev.length === 1 && !prev[0].email) {
-            return [
-              {
-                nombres: nom,
-                apellidos: ape,
-                email: req.email || '',
-                cargo: req.cargo || 'Responsable de Equipo',
-                telefono: req.telefono || '',
-              },
-            ];
-          }
-          return prev;
-        });
-      }
+
     }
   };
 
@@ -138,38 +118,35 @@ export const AdminCorporateEnrollment: React.FC = () => {
   const handleParsePaste = () => {
     if (!pasteRawText.trim()) return;
 
-    const lines = pasteRawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    const parsed: ColaboradorNominaItem[] = [];
-
-    for (const line of lines) {
-      // Soportar separación por tabulación (Excel) o por comas
-      const separator = line.includes('\t') ? '\t' : ',';
-      const parts = line.split(separator).map((s) => s.trim());
-
-      if (parts.length >= 3) {
-        parsed.push({
-          nombres: parts[0] || '',
-          apellidos: parts[1] || '',
-          email: parts[2] || '',
-          cargo: parts[3] || '',
-          telefono: parts[4] || '',
-        });
-      }
+    setErrorMessage('');
+    const lines=pasteRawText.split(/\r?\n/).filter(l=>l.trim());
+    const parsed:ColaboradorNominaItem[]=[];
+    for(let n=0;n<lines.length;n++){
+      const line=lines[n],sep=line.includes('\t')?'\t':line.includes(';')?';':',';
+      const parts:string[]=[];let cell='',quoted=false;
+      for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===sep&&!quoted){parts.push(cell.trim());cell='';}else cell+=ch;}
+      parts.push(cell.trim());
+      if(n===0&&/^(correo|email|correo institucional)$/i.test(parts[2]||''))continue;
+      if(quoted||parts.length<3||parts.length>5){setErrorMessage(`Revisa la línea ${n+1}: debe contener de tres a cinco columnas.`);return;}
+      parsed.push({nombres:parts[0],apellidos:parts[1],email:parts[2],cargo:parts[3]||'',telefono:parts[4]||''});
     }
-
-    if (parsed.length > 0) {
-      setColaboradores(parsed);
-      setInputMode('table');
-      setPasteRawText('');
-    } else {
-      setErrorMessage(
-        'El formato ingresado no pudo ser procesado. Ingresa al menos: Nombres, Apellidos, Correo por cada línea.'
-      );
-    }
+    const error=validarNomina(parsed);if(error){setErrorMessage(error);return;}
+    setColaboradores(parsed);setInputMode('table');setPasteRawText('');
   };
+
+  function validarNomina(items:ColaboradorNominaItem[]):string{
+    if(!items.length||items.length>200)return 'Ingresa entre 1 y 200 participantes por envío.';
+    const correos=new Set<string>();
+    for(let i=0;i<items.length;i++){const c=items[i],email=c.email.trim().toLowerCase();
+      if(!c.nombres.trim()||!c.apellidos.trim()||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return `Revisa nombres, apellidos y correo de la fila ${i+1}.`;
+      if(correos.has(email))return `El correo de la fila ${i+1} está repetido.`;correos.add(email);
+    }
+    return '';
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(isSubmitting)return;
     setErrorMessage('');
     setResultadoLote(null);
 
@@ -183,13 +160,10 @@ export const AdminCorporateEnrollment: React.FC = () => {
       return;
     }
 
-    // Filtrar filas válidas (con email)
-    const validColaboradores = colaboradores.filter((c) => c.email && c.email.includes('@'));
-    if (validColaboradores.length === 0) {
-      setErrorMessage('Ingresa al menos un colaborador con correo electrónico válido.');
-      return;
-    }
-
+    const error=validarNomina(colaboradores);if(error){setErrorMessage(error);return;}
+    const programa=programs.find(p=>p.idPrograma===Number(selectedProgramId));
+    if(!programa?.moodleVerificado||!programa.moodleCourseId){setErrorMessage('El curso del aula virtual aún no está verificado. La matrícula estará disponible cuando se valide la vinculación.');return;}
+    const validColaboradores=colaboradores.map(c=>({...c,nombres:c.nombres.trim(),apellidos:c.apellidos.trim(),email:c.email.trim().toLowerCase()}));
     setIsSubmitting(true);
 
     try {
@@ -215,7 +189,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
 
     const rows = resultadoLote.resultados.map(
       (r, i) =>
-        `${i + 1}. ${r.nombres} ${r.apellidos} | ${r.email} | Usuario Moodle: ${r.moodleUsername || r.email} | Clave: ${r.contrasenaGenerada || 'Enviada al correo'} | Estado: ${r.matriculadoEnCurso ? 'Matriculado' : 'Error'}`
+        `${i + 1}. ${r.nombres} ${r.apellidos} | ${r.email} | Usuario Moodle: ${r.moodleUsername || r.email} | Clave: ${r.contrasenaGenerada || 'Sin clave nueva'} | Estado: ${r.matriculadoEnCurso ? 'Matriculado' : 'Error'}`
     );
 
     const text = [
@@ -223,7 +197,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
       `Empresa: ${resultadoLote.empresaNombre}`,
       `Programa: ${resultadoLote.programaTitulo}`,
       `Total Participantes: ${resultadoLote.totalProcesados} (Exitosos: ${resultadoLote.totalExitosos})`,
-      `Campus Virtual: https://campus.yunixingenieros.com`,
+
       `-------------------------------------------------------`,
       ...rows,
       `-------------------------------------------------------`,
@@ -304,6 +278,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
                 Programa Ejecutivo
               </label>
               <select
+                aria-label="Programa ejecutivo"
                 value={selectedProgramId}
                 onChange={(e) => setSelectedProgramId(e.target.value ? Number(e.target.value) : '')}
                 className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
@@ -316,6 +291,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {selectedProgram && !selectedProgram.moodleVerificado && <p className="mt-2 text-xs text-amber-500">La vinculación del aula virtual está pendiente de verificación.</p>}
               {selectedProgram?.moodleCourseId ? (
                 <p className="mt-1 font-mono text-[11px] text-cyan-600 dark:text-cyan-400">
                   ID Curso Moodle: {selectedProgram.moodleCourseId}
@@ -344,6 +320,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
                 Vincular Solicitud Comercial (Opcional)
               </label>
               <select
+                aria-label="Solicitud comercial"
                 value={selectedRequestId}
                 onChange={(e) => handleSelectRequest(e.target.value)}
                 className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
@@ -556,7 +533,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
 
           {/* Error Message */}
           {errorMessage && (
-            <div className="mt-4 flex items-center gap-3 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <div role="alert" className="mt-4 flex items-center gap-3 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs font-semibold text-rose-600 dark:text-rose-400">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
@@ -595,7 +572,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-base font-black text-slate-950 dark:text-white">
-                  Lote Corporativo Procesado con Éxito
+                  {resultadoLote.totalFallidos === 0 ? 'Lote corporativo completado' : 'Lote procesado con incidencias'}
                 </h3>
                 <p className="text-xs text-slate-500">
                   {resultadoLote.empresaNombre} — {resultadoLote.programaTitulo}
@@ -664,7 +641,7 @@ export const AdminCorporateEnrollment: React.FC = () => {
                       {res.moodleUsername || res.email.split('@')[0]}
                     </td>
                     <td className="py-3 px-3 font-mono text-slate-800 dark:text-slate-200">
-                      {res.contrasenaGenerada || 'Conservó previa'}
+                      {res.contrasenaGenerada || (res.exitoso ? 'Conserva su clave actual' : 'No generada')}
                     </td>
                     <td className="py-3 px-3 font-mono text-slate-500">
                       #{res.moodleUserId || '-'}

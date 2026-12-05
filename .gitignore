@@ -65,3 +65,7 @@ backend/.pmv/
 
 # Local evaluation output
 backend/evaluacion/resultados/
+
+# Configuración privada de cada despliegue
+.env.*
+!.env*.example

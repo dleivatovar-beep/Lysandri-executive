@@ -3,6 +3,7 @@ import axios from 'axios';
 
 export interface CheckoutResponse {
   codigoOrden: string;
+  verificacionLocal?: boolean;
   checkoutUrl?: string;
   sessionId?: string;
   formToken?: string;
@@ -28,6 +29,7 @@ export interface SandboxOrderResponse {
 }
 
 export interface DirectCheckoutPayload {
+  verificacionLocal?: boolean;
   programaIds: number[];
   programaTitulo?: string;
   email: string;
@@ -54,7 +56,10 @@ export interface RagCitation {
   similitud: number | null;
 }
 
+export interface ChatAction { tipo: string; etiqueta: string; destino?: string | null; categoria?: string | null; }
+
 export interface RagResponse {
+  acciones?: ChatAction[];
   respuesta: string;
   fuentes: RagCitation[];
   tokensUsados: number;
@@ -417,8 +422,15 @@ export const storeService = {
         'El programa solicitado no es válido o no cuenta con identificador numérico comercial válido.'
       );
     }
+    const token = localStorage.getItem('lysandri_token');
+    if (token && isJwtExpired(token) && !payload.guestSessionToken) {
+      throw new Error('Tu sesión venció. Vuelve a iniciar sesión antes de registrar la compra.');
+    }
     try {
       const headers: Record<string, string> = {};
+      if (token && !isJwtExpired(token)) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       if (payload.claveIdempotencia) {
         headers['X-Idempotency-Key'] = payload.claveIdempotencia;
       }
@@ -426,7 +438,7 @@ export const storeService = {
         headers['X-Guest-Session-Token'] = payload.guestSessionToken;
       }
       const res = await axios.post<CheckoutResponse>(
-        `${API_BASE_URL}/api/v1/orders/create-checkout-session`,
+        payload.verificacionLocal ? `${API_BASE_URL}/api/v1/local/transferencias` : `${API_BASE_URL}/api/v1/orders/create-checkout-session`,
         payload,
         { headers, timeout: 10000 }
       );
@@ -687,7 +699,12 @@ export const storeService = {
         payload,
         { headers, timeout: 25000 }
       );
-      return res.data;
+      const data=res.data;
+      return {...data,resultados:data.resultados.map((item:any)=>({...item,
+        exitoso:item.estado==='MATRICULADO',matriculadoEnCurso:item.estado==='MATRICULADO',
+        moodleUsername:item.username,contrasenaGenerada:item.passwordGenerada,
+        mensajeError:item.estado==='MATRICULADO'?undefined:item.mensaje,
+      }))};
     } catch (err: any) {
       if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
         throw new Error(

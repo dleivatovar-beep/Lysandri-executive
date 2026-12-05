@@ -25,7 +25,7 @@ import java.util.*;
  */
 @Slf4j
 @Component("izipayPaymentAdapter")
-@Profile("!test")
+@Profile("!test & !prod & !production & !operacion")
 public class IzipayPaymentAdapter implements PaymentPort {
 
     private final String shopId;

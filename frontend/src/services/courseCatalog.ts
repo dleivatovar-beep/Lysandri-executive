@@ -95,7 +95,7 @@ const PRESENTATION_BY_TITLE: Record<
   'finops empresarial': {
     coverUrl: '/courses/curso1.png',
     description:
-      'Aprende a auditar y reducir hasta un 40% en gastos de tecnología, servicios en la nube y licencias operativas, maximizando el margen de rentabilidad y retorno de inversión (ROI).',
+      'Conoce prácticas de gestión de costos tecnológicos, servicios en la nube y licencias para apoyar las decisiones de tu organización.',
     category: 'Finanzas y Gestión',
     tags: ['Finanzas', 'Reducción de Costos', 'ROI', 'Presupuestos'],
     tier: 'ENTERPRISE',
@@ -104,7 +104,7 @@ const PRESENTATION_BY_TITLE: Record<
   'gestion financiera estrategica & optimizacion de costos': {
     coverUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80',
     description:
-      'Aprende a auditar y reducir hasta un 40% en gastos de tecnología, servicios en la nube y licencias operativas, maximizando el margen de rentabilidad y retorno de inversión (ROI).',
+      'Conoce prácticas de gestión de costos tecnológicos, servicios en la nube y licencias para apoyar las decisiones de tu organización.',
     category: 'Finanzas y Gestión',
     tags: ['Finanzas', 'Reducción de Costos', 'ROI', 'Presupuestos'],
     tier: 'ENTERPRISE',
@@ -113,7 +113,7 @@ const PRESENTATION_BY_TITLE: Record<
   'finops empresarial & gobernanza cloud': {
     coverUrl: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80',
     description:
-      'Aprende a auditar y reducir hasta un 40% en gastos de tecnología, servicios en la nube y licencias operativas, maximizando el margen de rentabilidad y retorno de inversión (ROI).',
+      'Conoce prácticas de gestión de costos tecnológicos, servicios en la nube y licencias para apoyar las decisiones de tu organización.',
     category: 'Finanzas y Gestión',
     tags: ['Finanzas', 'Reducción de Costos', 'ROI', 'Presupuestos'],
     tier: 'ENTERPRISE',
@@ -241,7 +241,7 @@ export const toCatalogCourse = (
     id: String(program.idPrograma),
     programId: program.idPrograma,
     title,
-    price: program.precio,
+    price: program.precioAprobado === true || program.verificacionTransferencia === true ? program.precio : undefined,
     currency: program.moneda,
     coverUrl: program.imagenPortadaUrl || getCourseCover(title),
     slug: program.slug || slugify(title),
@@ -271,6 +271,9 @@ export const toCatalogCourse = (
     isDemo: false,
     activo: program.activo === true,
     precioAprobado: program.precioAprobado === true,
+    verificacionTransferencia: program.verificacionTransferencia === true,
+    transferenciaDisponible: program.transferenciaDisponible === true,
+    pagoOnlineDisponible: program.pagoOnlineDisponible,
     moodleVerificado: program.moodleVerificado === true,
     moodleCourseId: program.moodleCourseId,
     esGratuito: program.esGratuito === true,
@@ -360,7 +363,7 @@ export const FALLBACK_PLAYBOOKS: Playbook[] = [
     coverUrl: '/courses/curso1.png',
     slug: 'finops-empresarial',
     description:
-      'Aprende a auditar y reducir hasta un 40% en gastos de tecnología, servicios en la nube y licencias operativas, maximizando el margen de rentabilidad y retorno de inversión (ROI).',
+      'Conoce prácticas de gestión de costos tecnológicos, servicios en la nube y licencias para apoyar las decisiones de tu organización.',
     category: 'Finanzas y Gestión',
     tier: 'ENTERPRISE',
     tags: ['Finanzas', 'Reducción de Costos', 'ROI', 'Presupuestos'],

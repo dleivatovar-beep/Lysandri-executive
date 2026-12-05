@@ -83,7 +83,7 @@ export const AccountingView: React.FC = () => {
     logout: authLogout,
   } = useAuth();
   const userRole = (user?.rol || '').toUpperCase();
-  const hasAccountingRole = ['ADMIN', 'CONTABILIDAD', 'FINANZAS', 'AUDITOR'].includes(userRole);
+  const hasAccountingRole = userRole === 'CONTABILIDAD';
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
     () => hasPlatformSession && hasAccountingRole,
   );
@@ -94,8 +94,8 @@ export const AccountingView: React.FC = () => {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string>('');
 
-  const canAnular = userRole === 'ADMIN' || userRole === 'CONTABILIDAD';
-  const canExportSire = userRole === 'ADMIN' || userRole === 'CONTABILIDAD' || userRole === 'FINANZAS';
+  const canAnular = userRole === 'CONTABILIDAD';
+  const canExportSire = userRole === 'CONTABILIDAD';
 
   const [typedText, setTypedText] = useState('');
   const [pinRequerido, setPinRequerido] = useState(false);
@@ -230,7 +230,7 @@ export const AccountingView: React.FC = () => {
         return;
       }
 
-      if (user && !['ADMIN', 'CONTABILIDAD', 'FINANZAS', 'AUDITOR'].includes(user.rol?.toUpperCase())) {
+      if (user && user.rol?.toUpperCase() !== 'CONTABILIDAD') {
         if (requestId !== activeRequestIdRef.current) return;
         setAuthError(`Acceso denegado: El usuario '${user.email}' con rol '${user.rol}' no tiene permisos para el área contable.`);
         setIsAuthenticated(false);
@@ -1147,7 +1147,7 @@ export const AccountingView: React.FC = () => {
 
             <div className="lx-accounting-identity flex flex-wrap items-center gap-2 pt-1">
               <span className="font-mono text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 dark:text-slate-300 dark:bg-slate-900 dark:border-slate-800 px-2.5 py-0.5 rounded-md">
-                Lysandri · RUC: 20609812451
+                Lysandri · RUC: Por configurar
               </span>
               <span className="font-mono text-[11px] font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 dark:text-cyan-400 dark:bg-cyan-950/60 dark:border-cyan-500/30 px-2.5 py-0.5 rounded-md">
                 Régimen MYPE Tributario (RMT)
@@ -2611,7 +2611,7 @@ export const AccountingView: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1 dark:border-slate-800 dark:bg-slate-950">
                 <span className="text-[10px] font-mono uppercase font-bold text-slate-500 dark:text-slate-400">RUC Contribuyente</span>
-                <p className="text-base font-black text-slate-900 dark:text-white font-mono">20609812451</p>
+                <p className="text-base font-black text-slate-900 dark:text-white font-mono">Por configurar</p>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">LYSANDRI · Entidad registrada en SUNAT</span>
               </div>
 
@@ -2632,7 +2632,7 @@ export const AccountingView: React.FC = () => {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1 dark:border-slate-800 dark:bg-slate-950">
                 <span className="text-[10px] font-mono uppercase font-bold text-slate-500 dark:text-slate-400">Vencimiento Fiscal</span>
                 <p className="text-base font-black text-amber-700 dark:text-amber-400 font-mono">16 Nov 2026</p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">Dígito terminal RUC: 1</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">RUC del emisor por configurar</span>
               </div>
             </div>
 
@@ -3380,7 +3380,7 @@ export const AccountingView: React.FC = () => {
               {/* Caja Tributaria RUC y Serie */}
               <div className="w-full sm:w-auto border-2 border-slate-900 rounded-xl p-3.5 text-center bg-slate-50">
                 <div className="text-xs font-mono font-bold tracking-wider text-slate-800">
-                  R.U.C. 20609812451
+                  R.U.C. Por configurar
                 </div>
                 <div className="text-sm font-black uppercase text-slate-900 my-1 font-mono">
                   {(selectedVoucherForPreview.tipoComprobante || '').toUpperCase().includes('FACTURA')

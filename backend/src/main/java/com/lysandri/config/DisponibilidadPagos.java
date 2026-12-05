@@ -12,7 +12,7 @@ public class DisponibilidadPagos {
     }
 
     public boolean izipayDisponible() {
-        return valida("shop-id", "IZIPAY_SHOP_ID", "test_shop")
+        return environment.getProperty("izipay.enabled",Boolean.class,true) && valida("shop-id", "IZIPAY_SHOP_ID", "test_shop")
                 && valida("api-key", "IZIPAY_API_KEY", "test_password")
                 && valida("public-key", "IZIPAY_PUBLIC_KEY", "test_public")
                 && valida("sha256-key", "IZIPAY_SHA256_KEY", "test_hmac");

@@ -39,7 +39,10 @@ public class RecuperacionService {
     @Value("${app.recovery.tunnel-state-file:}")
     private String archivoTunel = "";
 
+    @Value("${app.recovery.email-enabled:true}")
+    private boolean correoHabilitado=true;
     public String solicitar(String correo, String origen, String ip) {
+        if(!correoHabilitado) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.GONE,"La recuperación por correo está deshabilitada. Solicita la revisión manual de tu cuenta.");
         String url = validarOrigen(origen);
         String email = correo.trim().toLowerCase(java.util.Locale.ROOT);
         if (!permitir("ip:" + ip, 30) || !permitir("correo:" + hash(email), 3)) return MENSAJE;
@@ -63,6 +66,7 @@ public class RecuperacionService {
 
     @Scheduled(fixedDelayString = "${app.recovery.mail-delay-ms:5000}")
     public void enviarPendientes() {
+        if(!correoHabilitado)return;
         for (var correo : recuperaciones.tomarPendientes()) {
             boolean enviado = false;
             try {

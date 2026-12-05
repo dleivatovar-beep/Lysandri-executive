@@ -195,6 +195,7 @@ public class ChatController {
         responseBody.put("sources", response.fuentes());
         responseBody.put("tokensUsados", response.tokensUsados());
         responseBody.put("latenciaMs", response.latenciaMs());
+        responseBody.put("acciones", response.acciones());
         responseBody.put("sesionId", sesionId);
         if (returnToken != null) {
             responseBody.put("sessionToken", returnToken);

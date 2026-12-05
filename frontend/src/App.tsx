@@ -21,7 +21,6 @@ import {
 import companyLogo from './assets/lysandri-logo.png';
 
 import { LoginView } from './components/auth/LoginView';
-import { ChatContainer } from './components/chat/ChatContainer';
 import { ExecutiveChatDrawer } from './components/chat/ExecutiveChatDrawer';
 import { Footer } from './components/layout/Footer';
 import { EditorialNavbar } from './components/layout/EditorialNavbar';
@@ -41,17 +40,15 @@ import { InstructorStudents } from './pages/instructor/InstructorStudents';
 import { MarketplaceView } from './pages/MarketplaceView';
 import { StudentCourses } from './pages/student/StudentCourses';
 
-import { PmvView } from './pages/PmvView';
 import { RoleProtectedRoute } from './routes/RoleProtectedRoute';
 import { PaymentSuccessView } from './pages/PaymentSuccessView';
 import { ActivarCuentaView } from './pages/ActivarCuentaView';
+import { GerenciaView } from './pages/GerenciaView';
 import { AccountingView } from './pages/AccountingView';
 import { CuentaView } from './pages/CuentaView';
-import { PruebasView } from './pages/PruebasView';
 import './admin-workspace.css';
 
 import { academicService } from './services/academicService';
-import { enviarMensajeChat } from './services/api';
 
 import {
   buildCategories,
@@ -61,7 +58,6 @@ import {
 import {
   ActiveView,
   AuthUser,
-  ChatMessage,
   Playbook,
   UserProfile,
   UserRole,
@@ -201,14 +197,9 @@ const VIEW_PATHS: Record<
     IN_COMPANY:
       '/admin/in-company',
 
-    REPORTS:
-      '/admin/reportes',
-
-    ACCOUNTING:
-      '/admin/contabilidad',
   },
 
-  GERENTE: { ACCOUNTING: '/pmv' },
+  GERENTE: { ACCOUNTING: '/gerencia' },
   CONTABILIDAD: {
     ACCOUNTING:
       '/contabilidad',
@@ -402,131 +393,9 @@ const MarketplacePage: React.FC = () => {
   );
 };
 
-const ChatPage: React.FC = () => {
-  const { user, token } = useAuth();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSendMessage = async (content: string) => {
-    const normalizedContent = content.trim();
-
-    if (!normalizedContent || isLoading) {
-      return;
-    }
-
-    const sessionId = 'session-chat';
-    const timestamp = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    // 1. Añadir el mensaje del usuario inmediatamente al estado local
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sessionId,
-      sender: 'USER',
-      content: normalizedContent,
-      timestamp,
-    };
-
-    setMessages((currentMessages) => [...currentMessages, userMsg]);
-    setIsLoading(true);
-
-    if (!token) {
-      setMessages((currentMessages) => [
-        ...currentMessages,
-        {
-          id: `assistant-${Date.now()}`,
-          sessionId,
-          sender: 'ASSISTANT',
-          content:
-            'No se detectó una sesión activa. Por favor, inicia sesión para interactuar con el asistente.',
-          timestamp: new Date().toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-          isError: true,
-        },
-      ]);
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      // 2. Petición HTTP POST a ${API_BASE_URL}/api/chat
-      const response = await enviarMensajeChat(normalizedContent, token);
-
-      const botReply =
-        response.respuesta ||
-        response.mensaje ||
-        response.response ||
-        response.content ||
-        'Consulta procesada exitosamente.';
-
-      const fuentes = (response.fuentes || response.sources || [])
-        .filter(fuente => typeof fuente === 'string' || (!fuente.url && fuente.seccion !== 'Web'))
-        .map((fuente) =>
-        typeof fuente === 'string' ? fuente : [
-          fuente.titulo || `Documento ${fuente.idDocumento ?? ''}`,
-          fuente.seccion,
-          fuente.version ? `Versión ${fuente.version}` : '',
-          fuente.estado === 'PROPUESTA' ? 'Propuesta académica' : '',
-        ].filter(Boolean).join(' · ')
-      );
-
-      const assistantMsg: ChatMessage = {
-        id: `assistant-${Date.now()}`,
-        sessionId,
-        sender: 'ASSISTANT',
-        content: botReply,
-        fuentes,
-        sources: fuentes,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      };
-
-      setMessages((currentMessages) => [...currentMessages, assistantMsg]);
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Ocurrió un error inesperado al procesar tu consulta con el asistente.';
-
-      const errorMsg: ChatMessage = {
-        id: `assistant-error-${Date.now()}`,
-        sessionId,
-        sender: 'ASSISTANT',
-        content: errorMessage,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        isError: true,
-      };
-
-      setMessages((currentMessages) => [...currentMessages, errorMsg]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleClearHistory = () => {
-    setMessages([]);
-    setIsLoading(false);
-  };
-
-  return (
-    <ChatContainer
-      messages={messages}
-      onSendMessage={handleSendMessage}
-      isLoading={isLoading}
-      onClearHistory={handleClearHistory}
-      userName={user ? user.nombre : undefined}
-    />
-  );
-};
+const ChatPage: React.FC = () => (
+  <div className="w-full h-[calc(100dvh-10rem)] min-h-[28rem]"><ExecutiveChatDrawer integrado /></div>
+);
 
 const ProtectedLayout:
   React.FC<AppLayoutProps> = ({
@@ -748,8 +617,8 @@ const App: React.FC =
 
     return (
       <Routes>
-        <Route element={<RoleProtectedRoute allowedRoles={['ADMIN','CONTABILIDAD','GERENTE','ESTUDIANTE']} />}>
-          <Route element={<ProtectedLayout {...layoutProps} />}><Route path="/pmv" element={<PmvView />} /></Route>
+        <Route element={<RoleProtectedRoute allowedRoles={['ADMIN','GERENTE']} />}>
+          <Route element={<ProtectedLayout {...layoutProps} />}><Route path="/gerencia" element={<GerenciaView/>}/></Route>
         </Route>
         {/* Redirección de /login hacia el inicio para ocultar el acceso al público */}
         <Route
@@ -849,14 +718,11 @@ const App: React.FC =
           }
         />
 
-        {/* Administración y Contabilidad pueden abrir este módulo. */}
+        {/* El módulo contable pertenece exclusivamente al rol Contabilidad. */}
         <Route
           element={
             <RoleProtectedRoute
-              allowedRoles={[
-                'ADMIN',
-                'CONTABILIDAD',
-              ]}
+              allowedRoles={['CONTABILIDAD']}
             />
           }
         >
@@ -871,7 +737,6 @@ const App: React.FC =
               path="/contabilidad"
               element={<AccountingView />}
             />
-            <Route path="/pruebas" element={<PruebasView />} />
           </Route>
         </Route>
 
@@ -1089,14 +954,14 @@ const App: React.FC =
             <Route
               path="/admin/reportes"
               element={
-                <AccountingView />
+                <Navigate to="/contabilidad" replace />
               }
             />
 
             <Route
               path="/admin/contabilidad"
               element={
-                <AccountingView />
+                <Navigate to="/contabilidad" replace />
               }
             />
           </Route>

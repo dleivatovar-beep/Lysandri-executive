@@ -13,8 +13,6 @@
     "test:tunnel": "node scripts/test-tunnel.js",
     "mail": "node scripts/buzon.js",
     "configurar:web": "powershell -NoProfile -ExecutionPolicy Bypass -File backend/configurar-web.ps1",
-    "medicion": "node scripts/medicion.js",
-    "prueba": "node frontend/scripts/iniciar-entorno.js --original-dev --pmv",
-    "prueba:clone": "node frontend/scripts/iniciar-entorno.js --pmv"
+    "medicion": "node scripts/medicion.js"
   }
 }

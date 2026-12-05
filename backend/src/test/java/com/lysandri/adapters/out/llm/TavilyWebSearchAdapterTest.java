@@ -40,8 +40,10 @@ class TavilyWebSearchAdapterTest {
             intentos.incrementAndGet();
             return Mono.just(ClientResponse.create(HttpStatus.valueOf(estado)).build());
         });
-        assertThrows(com.lysandri.exception.WebSearchUnavailableException.class,
+        var error = assertThrows(com.lysandri.exception.WebSearchUnavailableException.class,
                 () -> new TavilyWebSearchAdapter(builder,"clave-prueba").buscar("consulta"));
+        assertEquals(estado == 429 ? com.lysandri.exception.WebSearchUnavailableException.Motivo.CUOTA
+                : com.lysandri.exception.WebSearchUnavailableException.Motivo.CREDENCIALES, error.getMotivo());
         assertEquals(1, intentos.get());
     }
     @Test void falloPersistenteNoProduceUnBucleDeReintentos() {
@@ -96,6 +98,30 @@ class TavilyWebSearchAdapterTest {
         var adaptador = new TavilyWebSearchAdapter(builder, "clave-de-prueba");
         assertEquals(List.of(new WebSearchPort.Resultado("Fuente oficial", "https://ejemplo.test/pagina",
                 "Pasaje documentado.")), adaptador.buscar("quién es el papa actual?"));
+    }
+
+    @Test
+    void unaBusquedaPuedeDevolverRespuestaYFuentesEnLaMismaSolicitudBasica() {
+        var cantidad = new java.util.concurrent.atomic.AtomicInteger();
+        var builder=WebClient.builder().exchangeFunction(p -> {
+            cantidad.incrementAndGet();
+            var cuerpo=new MockClientHttpRequest(HttpMethod.POST,p.url());
+            p.body().insert(cuerpo,new BodyInserter.Context(){
+                public List<HttpMessageWriter<?>> messageWriters(){return ExchangeStrategies.withDefaults().messageWriters();}
+                public Optional<ServerHttpRequest> serverRequest(){return Optional.empty();}
+                public Map<String,Object> hints(){return Map.of();}
+            }).block();
+            try {
+                var datos=new ObjectMapper().readTree(cuerpo.getBodyAsString().block());
+                assertEquals("basic",datos.path("include_answer").asText());
+                assertEquals("basic",datos.path("search_depth").asText());
+                assertTrue(datos.path("query").asText().contains("Responde en español"));
+            } catch(java.io.IOException e){return Mono.error(e);}
+            return Mono.just(ClientResponse.create(HttpStatus.OK).header("Content-Type","application/json")
+                .body("{\"answer\":\"La serie tiene seis películas.\",\"results\":[{\"title\":\"Fuente\",\"url\":\"https://ejemplo.test/a\",\"content\":\"La serie tiene seis películas.\"}]}").build());
+        });
+        var r=new TavilyWebSearchAdapter(builder,"clave-prueba").buscarConRespuesta("cuántas películas tiene Serie Prueba?");
+        assertEquals("La serie tiene seis películas.",r.respuesta());assertEquals(1,r.resultados().size());assertEquals(1,cantidad.get());
     }
 
     @Test
