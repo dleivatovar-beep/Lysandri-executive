@@ -46,6 +46,7 @@ export interface ProgramaEjecutivo {
   duration?: string;
   instructor?: string;
   modalidad?: string;
+  isDemo?: boolean;
   syllabus?: CourseModule[];
   isDemo?: boolean;
   isSample?: boolean;

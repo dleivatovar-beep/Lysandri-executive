@@ -39,12 +39,9 @@ export interface DirectCheckoutPayload {
   numeroDocumento: string;
   nombreFacturacion?: string;
   metodoPago?: 'IZIPAY' | 'TARJETA' | 'STRIPE' | 'YAPE' | 'PLIN' | 'TRANSFERENCIA' | string;
-<<<<<<< HEAD
-=======
   numeroOperacion?: string;
   claveIdempotencia?: string;
   guestSessionToken?: string;
->>>>>>> origin/feature/danny-desarrollo
 }
 
 export interface RagCitation {
@@ -210,6 +207,8 @@ export interface OrderConfirmation {
   estadoAprovisionamiento?: string;
   aprovisionamientoUltimoError?: string;
   moodleCourseTitle?: string;
+  moodleUsername?: string;
+  moodlePassword?: string;
   moodleCampusUrl?: string;
   fechaPago?: string;
   items?: OrdenDetalleItem[];

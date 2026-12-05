@@ -1,10 +1,10 @@
-<<<<<<< HEAD
 import React, { useState, useEffect } from 'react';
 import './checkout-modal.css';
 import {
   X,
   AlertCircle,
   LoaderCircle,
+<<<<<<< Updated upstream
 =======
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './checkout-modal.css';
@@ -20,6 +20,8 @@ import {
   GraduationCap,
   Sparkles,
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
   CreditCard,
   Smartphone,
   Building2,
@@ -27,6 +29,7 @@ import {
   Check,
   MessageCircle,
   ArrowRight,
+<<<<<<< Updated upstream
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -36,6 +39,8 @@ import {
   CheckCircle2,
   HeartHandshake,
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
 } from 'lucide-react';
 import visaLogo from '../../assets/payment-logos/visa.svg';
 import mastercardLogo from '../../assets/payment-logos/mastercard.svg';
@@ -45,11 +50,7 @@ import yapeLogo from '../../assets/payment-logos/yape.png';
 import bcpLogo from '../../assets/payment-logos/bcp.svg';
 import interbankLogo from '../../assets/payment-logos/interbank.svg';
 import { Playbook } from '../../types';
-<<<<<<< HEAD
 import { storeService } from '../../services/storeService';
-=======
-import { storeService, CuentaBancariaAprobada } from '../../services/storeService';
->>>>>>> origin/feature/danny-desarrollo
 import { useAuth } from '../../context/AuthContext';
 import { compraClientePruebaService } from '../../services/comprasPruebaService';
 import { CompraClientePrueba } from './CompraClientePrueba';
@@ -65,6 +66,7 @@ export interface CheckoutModalProps {
 
 export type PaymentMethod = 'IZIPAY' | 'YAPE_PLIN' | 'TRANSFERENCIA';
 
+<<<<<<< Updated upstream
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -199,6 +201,8 @@ export function enqueueSdkOperation<T>(op: () => Promise<T>): Promise<T> {
 let globalSessionSequence = 0;
 
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   onClose,
@@ -268,7 +272,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [demoCompletedWith, setDemoCompletedWith] = useState<string | null>(null);
 
+<<<<<<< Updated upstream
 <<<<<<< HEAD
 =======
   // Cuentas bancarias configurables desde el backend
@@ -633,6 +639,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   };
 
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
   // Auto-completar datos si el usuario ya tiene sesión iniciada
   useEffect(() => {
     if (user) {
@@ -644,11 +652,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }
     }
   }, [user, isOpen]);
-<<<<<<< HEAD
-=======
 
-  // Cargar cuentas bancarias oficiales.
   useEffect(() => {
+<<<<<<< Updated upstream
     if (isOpen && selectedItems.length > 0) {
       setErrorMessage('');
       setCargandoCuentas(true);
@@ -707,9 +713,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 =======
   }, [isOpen, selectionKey, user, email, verificacionLocal]);
 >>>>>>> origin/feature/danny-desarrollo
+=======
+    setDemoCompletedWith(null);
+    setErrorMessage('');
+  }, [playbook?.id, isOpen]);
+>>>>>>> Stashed changes
 
   if (!isOpen || selectedItems.length === 0 || !activePlaybook) return null;
 
+<<<<<<< Updated upstream
   const getCalculatedPrice = (): number => {
     return selectedItems.reduce((acc, it) => {
       if (typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0) {
@@ -731,6 +743,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const priceAmount = getCalculatedPrice();
   const priceCurrency = activePlaybook.currency?.trim().toUpperCase() || '';
 >>>>>>> origin/feature/danny-desarrollo
+=======
+  const getPrice = (): number => {
+    if (playbook.tier === 'ENTERPRISE') return 950;
+    if (playbook.tier === 'ADVANCED') return 899;
+    return 799;
+  };
+
+  const priceUsd = getPrice();
+  const pricePen = Math.round(priceUsd * 3.75);
+>>>>>>> Stashed changes
 
   const handleDocumentoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const valor = e.target.value.replace(/\D/g, '');
@@ -792,6 +814,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
     if (!validateFields()) return;
+<<<<<<< Updated upstream
 <<<<<<< HEAD
 <<<<<<< HEAD
 =======
@@ -812,12 +835,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
     if (isSubmitting || submissionLockRef.current) return;
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
 
     submissionLockRef.current = true;
     setIsSubmitting(true);
     setErrorMessage('');
 
+    if (playbook.isDemo) {
+      window.setTimeout(() => {
+        setDemoCompletedWith('Tarjeta · simulación');
+        setIsSubmitting(false);
+      }, 550);
+      return;
+    }
+
     try {
+<<<<<<< Updated upstream
       const scope = getBuyerScope();
       const key = getIdempotencyKey();
       const isGuest = !user || !user.id;
@@ -848,6 +882,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         createdAt: Date.now(),
       }, selectionKey);
 
+=======
+>>>>>>> Stashed changes
       const response = await storeService.createCheckoutSession({
         programaIds: selectedItems.map((p) => p.programId),
         programaTitulo: selectedItems.length === 1 ? activePlaybook.title : selectedItems.map((p) => p.title).join(', '),
@@ -858,13 +894,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         numeroDocumento: numeroDocumento.trim(),
         nombreFacturacion: tipoComprobante === 'FACTURA' ? razonSocial.trim() : nombreCompleto.trim(),
         metodoPago: 'IZIPAY',
-<<<<<<< HEAD
-=======
-        claveIdempotencia: key,
-        guestSessionToken: guestToken,
->>>>>>> origin/feature/danny-desarrollo
       });
 
+<<<<<<< Updated upstream
       if (!isMountedRef.current || !isOpen) return;
 
       if (response.formToken) {
@@ -878,30 +910,42 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         });
       } else if (response.checkoutUrl || response.stripeCheckoutUrl) {
         window.location.href = response.checkoutUrl || response.stripeCheckoutUrl!;
+=======
+      const targetUrl = response.checkoutUrl || response.stripeCheckoutUrl;
+      if (targetUrl) {
+        window.location.href = targetUrl;
+>>>>>>> Stashed changes
       } else {
         throw new Error('No se pudo generar la sesión de pago con izipay Online');
       }
     } catch (err: any) {
-      if (!isMountedRef.current || !isOpen) return;
       setErrorMessage(
         err.response?.data?.message ||
           err.response?.data?.error ||
           err.message ||
           'Ocurrió un inconveniente al conectar con la pasarela izipay. Por favor intenta de nuevo o escríbenos por WhatsApp.'
       );
+<<<<<<< Updated upstream
     } finally {
       submissionLockRef.current = false;
+=======
+>>>>>>> Stashed changes
       setIsSubmitting(false);
     }
   };
 
-<<<<<<< HEAD
   const handleWhatsAppConfirmation = async (methodName: string) => {
     if (!validateFields()) return;
+
+    if (playbook.isDemo) {
+      setDemoCompletedWith(`${methodName} · simulación`);
+      return;
+    }
 
     // Registrar intención de orden en storage
     try {
       await storeService.createCheckoutSession({
+<<<<<<< Updated upstream
 =======
   const handleManualOrderRegistration = async (metodoTecnico: 'TRANSFERENCIA' | 'YAPE' | 'PLIN', nombreVisible: string) => {
     if (isPracticeOrder) {
@@ -1019,6 +1063,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       const response = await storeService.createCheckoutSession({
 <<<<<<< HEAD
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
         programaIds: [playbook.programId],
         programaTitulo: playbook.title,
 =======
@@ -1031,7 +1077,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         tipoComprobante,
         numeroDocumento: numeroDocumento.trim(),
         nombreFacturacion: tipoComprobante === 'FACTURA' ? razonSocial.trim() : nombreCompleto.trim(),
-<<<<<<< HEAD
         metodoPago: methodName,
       });
     } catch {
@@ -1049,6 +1094,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       `- *Comprobante Solicitado:* ${tipoComprobante} (${numeroDocumento.trim()})\n` +
       (tipoComprobante === 'FACTURA' && razonSocial.trim() ? `- *Razón Social:* ${razonSocial.trim()}\n` : '') +
       `\nAdjunto el comprobante de pago para la activación de mis credenciales en el Campus Virtual Moodle.`;
+<<<<<<< Updated upstream
 =======
         metodoPago: metodoTecnico,
         verificacionLocal,
@@ -1115,11 +1161,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       (tipoComprobante === 'FACTURA' && razonSocial.trim() ? `- *Razón Social:* ${razonSocial.trim()}\n` : '') +
       `\nAdjunto mi comprobante de abono bancario para la verificación de nuestro equipo administrativo y posterior activación de credenciales en Moodle.`;
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
 
     window.open(`https://wa.me/51941238905?text=${encodeURIComponent(message)}`, '_blank');
   };
 
-<<<<<<< HEAD
 
   return (
     <div className="lx-checkout-shell">
@@ -1130,6 +1177,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div className="lx-checkout-price"><strong>S/ {pricePen.toLocaleString('es-PE')}</strong><span>${priceUsd} USD</span></div>
           <button type="button" onClick={onClose} className="lx-checkout-close" aria-label="Cerrar"><X size={19} /></button>
         </header>
+        {playbook.isDemo && <p role="note" className="lx-checkout-footnote" style={{ margin: '0.75rem 1.5rem 0', color: '#49c9e8' }}>Modo de prueba: puedes completar el flujo; no se procesará ningún pago ni matrícula.</p>}
+        {demoCompletedWith && <div role="status" className="lx-checkout-error" style={{ margin: '1rem 1.5rem 0', borderColor: '#1b9b78', color: '#a8f0d7' }}><Check size={18} /><span>Compra de demostración completada con {demoCompletedWith}. No se realizó ningún cobro ni matrícula real.</span></div>}
         <form className="lx-checkout-body" onSubmit={handleSubmitIzipay}>
           <section className="lx-checkout-section" aria-labelledby="checkout-data-heading">
             <div className="lx-section-heading"><div><h3 id="checkout-data-heading">Tus datos</h3><p>Para emitir tu comprobante y habilitar el acceso.</p></div></div>
@@ -1172,6 +1221,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           {errorMessage && <div className="lx-checkout-error" role="alert"><AlertCircle size={18} /><span>{errorMessage}</span></div>}
           <p className="lx-checkout-footnote">Al continuar, confirmas que los datos del comprobante son correctos.</p>
         </form>
+<<<<<<< Updated upstream
 =======
   const cuentasActivas = cuentasBancarias.filter((c) => c.activo && c.numeroCuenta);
 =======
@@ -1898,6 +1948,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </p>}
         </div>
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
       </section>
     </div>
   );

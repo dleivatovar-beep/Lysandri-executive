@@ -1,22 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
   BookOpen,
   Bot,
   Building2,
   CheckCircle2,
-  ChevronDown,
   GraduationCap,
   LoaderCircle,
-  MessageCircle,
-  Phone,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 } from 'lucide-react';
 import architectureImage from '../assets/hero-arquitectura-editorial.png';
 import { ProgramRow } from '../components/marketplace/ProgramRow';
@@ -47,6 +50,7 @@ const TIERS = [
   { id: 'ESSENTIAL', label: 'Essential' },
 ] as const;
 
+<<<<<<< Updated upstream
 const FAQ_ITEMS = [
  {question:'Cómo consulto una inscripción?',answer:'Revisa el programa y su sílabo. Usa Solicitar información o comunícate con Atención de Lysandri para confirmar las condiciones de inscripción.'},
  {question:'Cómo consulto los medios de pago?',answer:'Los medios habilitados aparecen al registrar una compra. Si necesitas confirmar un destino bancario o un importe, consulta con Administración antes de transferir.'},
@@ -55,6 +59,8 @@ const FAQ_ITEMS = [
  {question:'Cómo solicito capacitación para mi empresa?',answer:'Completa el formulario de información para empresas o escribe al WhatsApp +51 954 111 044.'},
 ];
 
+=======
+>>>>>>> Stashed changes
 export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
   playbooks,
   isLoading = false,
@@ -72,6 +78,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
   const [selectedForAi, setSelectedForAi] = useState<Playbook | null>(null);
 <<<<<<< HEAD
   const [selectedForCheckout, setSelectedForCheckout] = useState<Playbook | null>(null);
+<<<<<<< Updated upstream
 <<<<<<< HEAD
 =======
 =======
@@ -79,6 +86,8 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
 >>>>>>> origin/feature/danny-desarrollo
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
 
   const {
     cartItems,
@@ -97,8 +106,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
     const query = searchQuery.trim().toLowerCase();
     return playbooks.filter((playbook) => {
       const matchesTier = selectedTier === 'ALL' || playbook.tier === selectedTier;
-      const matchesSearch =
-        !query ||
+      const matchesSearch = !query ||
         playbook.title.toLowerCase().includes(query) ||
         playbook.description.toLowerCase().includes(query) ||
         playbook.tags.some((tag) => tag.toLowerCase().includes(query)) ||
@@ -113,12 +121,12 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
   };
 
   const handleEnroll = (playbook: Playbook) => {
-<<<<<<< HEAD
     if (onSelectPlaybook) void onSelectPlaybook(playbook);
     setSelectedForCheckout(playbook);
   };
 
   const scrollToCatalog = () => document.getElementById('catalogo-section')?.scrollIntoView({ behavior: 'smooth' });
+<<<<<<< Updated upstream
 =======
     if (onSelectPlaybook) {
       void onSelectPlaybook(playbook);
@@ -130,6 +138,8 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
     document.getElementById('catalogo-section')?.scrollIntoView({ behavior: 'smooth' });
 
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
   const shiftFeatured = (step: number) => {
     if (playbooks.length < 2) return;
     setFeaturedDirection(step > 0 ? 'next' : 'previous');
@@ -138,17 +148,14 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
 
   return (
     <div className="lx-marketplace">
-      
-
-      {/* 1. HERO EDITORIAL DE JARED */}
       <section className="lx-hero" aria-labelledby="lx-hero-title">
         <div className="lx-hero-visual" aria-hidden="true">
           <img src={architectureImage} alt="" />
         </div>
         <div className="lx-hero-copy">
-<<<<<<< HEAD
           <h1 id="lx-hero-title">Programas para <span>avanzar con propósito</span></h1>
           <p>Explora la oferta académica, compara contenidos y encuentra el programa que mejor se adapta a tus objetivos profesionales.</p>
+<<<<<<< Updated upstream
 =======
           <h1 id="lx-hero-title">
             Programas para <span>avanzar con propósito.</span>
@@ -158,6 +165,8 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
             objetivos profesionales.
           </p>
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
           <button type="button" className="lx-hero-cta" onClick={scrollToCatalog}>
             Explorar programas <ArrowRight aria-hidden="true" />
           </button>
@@ -170,58 +179,21 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
               <div className="lx-feature-top">
                 <span className="lx-feature-counter">Programa destacado</span>
                 <div className="lx-feature-nav">
-                  <button
-                    type="button"
-                    onClick={() => shiftFeatured(-1)}
-                    disabled={playbooks.length < 2}
-                    aria-label="Programa anterior"
-                  >
-                    <ArrowLeft aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shiftFeatured(1)}
-                    disabled={playbooks.length < 2}
-                    aria-label="Programa siguiente"
-                  >
-                    <ArrowRight aria-hidden="true" />
-                  </button>
+                  <button type="button" onClick={() => shiftFeatured(-1)} disabled={playbooks.length < 2} aria-label="Programa anterior"><ArrowLeft aria-hidden="true" /></button>
+                  <button type="button" onClick={() => shiftFeatured(1)} disabled={playbooks.length < 2} aria-label="Programa siguiente"><ArrowRight aria-hidden="true" /></button>
                 </div>
               </div>
-              <div
-                className="lx-feature-progress"
-                role="progressbar"
-                aria-label="Posición en programas destacados"
-                aria-valuemin={1}
-                aria-valuemax={playbooks.length}
-                aria-valuenow={(featuredIndex % playbooks.length) + 1}
-              >
-                <span
-                  style={{
-                    transform: `scaleX(${((featuredIndex % playbooks.length) + 1) / playbooks.length})`,
-                  }}
-                />
+              <div className="lx-feature-progress" role="progressbar" aria-label="Posición en programas destacados" aria-valuemin={1} aria-valuemax={playbooks.length} aria-valuenow={(featuredIndex % playbooks.length) + 1}>
+                <span style={{ transform: `scaleX(${((featuredIndex % playbooks.length) + 1) / playbooks.length})` }} />
               </div>
-              <div
-                key={featured.id}
-                className={`lx-feature-slide lx-feature-slide-${featuredDirection}`}
-                aria-live="polite"
-                aria-atomic="true"
-              >
+              <div key={featured.id} className={`lx-feature-slide lx-feature-slide-${featuredDirection}`} aria-live="polite" aria-atomic="true">
                 <div className="lx-feature-content">
-                  <span className="lx-feature-category">
-                    {featured.category}
-                    
-                  </span>
+                  <span className="lx-feature-category">{featured.category}{featured.isDemo && ' · Curso simulado'}</span>
                   <h2>{featured.title}</h2>
                   <p>{featured.description}</p>
                   {featured.duration && <span className="lx-feature-duration">{featured.duration}</span>}
                 </div>
-                <button
-                  type="button"
-                  className="lx-feature-cta"
-                  onClick={() => setSelectedForSyllabus(featured)}
-                >
+                <button type="button" className="lx-feature-cta" onClick={() => setSelectedForSyllabus(featured)}>
                   Ver sílabo <ArrowUpRight aria-hidden="true" />
                 </button>
               </div>
@@ -232,6 +204,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
         </aside>
       </section>
 
+<<<<<<< Updated upstream
       {/* 2. CONCIERGE EJECUTIVO HUMANO (LIC. SOFÍA VALDIVIA) */}
       <section className="lx-concierge-strip" aria-label="Atención personalizada de admisiones">
         <div className="lx-concierge-info">
@@ -263,38 +236,20 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
       </section>
 
       {/* 3. CATÁLOGO EDITORIAL DE JARED CON ENROLLMENT DIRECTO */}
+=======
+>>>>>>> Stashed changes
       <section id="catalogo-section" className="lx-catalog" aria-labelledby="lx-catalog-title">
         <div className="lx-catalog-heading">
           <div>
             <h2 id="lx-catalog-title">Explora los programas</h2>
             <p>Encuentra un programa por nombre o nivel y revisa su sílabo antes de decidir.</p>
           </div>
-<<<<<<< HEAD
           <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
         </div>
         <div className="lx-catalog-filters">
-=======
-          <SearchBar
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            resultsCount={filteredPlaybooks.length}
-          />
-        </div>
-        <div className="lx-catalog-filters">
-          <CategoryFilter
-            categories={categories}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-          />
->>>>>>> origin/feature/danny-desarrollo
           <div className="lx-tier-filter" aria-label="Filtrar por nivel">
             {TIERS.map((tier) => (
-              <button
-                key={tier.id}
-                type="button"
-                aria-pressed={selectedTier === tier.id}
-                onClick={() => setSelectedTier(tier.id)}
-              >
+              <button key={tier.id} type="button" aria-pressed={selectedTier === tier.id} onClick={() => setSelectedTier(tier.id)}>
                 {tier.label}
               </button>
             ))}
@@ -302,76 +257,35 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
         </div>
 
         {isLoading ? (
+<<<<<<< Updated upstream
           <div className="lx-catalog-state" role="status">
             <LoaderCircle className="animate-spin" aria-hidden="true" /> Cargando programas...
           </div>
         ) : errorMessage && playbooks.length === 0 ? (
+=======
+          <div className="lx-catalog-state" role="status"><LoaderCircle className="animate-spin" aria-hidden="true" /> Cargando programas...</div>
+        ) : errorMessage ? (
+>>>>>>> Stashed changes
           <div className="lx-catalog-state lx-catalog-error" role="alert">
             <ShieldAlert aria-hidden="true" />
-            <div>
-              <strong>No se pudo cargar el catálogo</strong>
-              <p>{errorMessage}</p>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {onRetry && (
-                <button type="button" onClick={onRetry}>
-                  <RefreshCw aria-hidden="true" /> Reintentar
-                </button>
-              )}
-            </div>
-          </div>
-        ) : playbooks.length === 0 ? (
-          <div className="lx-catalog-state">
-            <BookOpen aria-hidden="true" />
-            <div>
-              <strong>No hay programas disponibles</strong>
-              <p>Actualmente no hay programas académicos publicados en la plataforma.</p>
-            </div>
+            <div><strong>No se pudo cargar el catálogo</strong><p>{errorMessage}</p></div>
+            {onRetry && <button type="button" onClick={onRetry}><RefreshCw aria-hidden="true" /> Reintentar</button>}
           </div>
         ) : filteredPlaybooks.length === 0 ? (
           <div className="lx-catalog-state">
             <BookOpen aria-hidden="true" />
-<<<<<<< HEAD
             <div><strong>No hay programas con esos filtros</strong><p>Prueba otra búsqueda o vuelve a ver toda la oferta.</p></div>
             <button type="button" onClick={() => { setSearchQuery(''); setSelectedTier('ALL'); }}>Restablecer filtros</button>
-=======
-            <div>
-              <strong>No hay programas con esos filtros</strong>
-              <p>Prueba otra búsqueda o vuelve a ver toda la oferta.</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedCategory('ALL');
-                setSelectedTier('ALL');
-              }}
-            >
-              Restablecer filtros
-            </button>
->>>>>>> origin/feature/danny-desarrollo
           </div>
         ) : (
           <div className="lx-program-list">
             {filteredPlaybooks.map((playbook) => (
-<<<<<<< HEAD
               <ProgramRow key={playbook.id} playbook={playbook} onPreviewSyllabus={setSelectedForSyllabus} onAddToCart={addToCart} onAskAi={askAi} onEnroll={handleEnroll} />
-=======
-              <ProgramRow
-                key={playbook.id}
-                playbook={playbook}
-                onPreviewSyllabus={setSelectedForSyllabus}
-                onAddToCart={addToCart}
-                onAskAi={askAi}
-                onEnroll={handleEnroll}
-              />
->>>>>>> origin/feature/danny-desarrollo
             ))}
           </div>
         )}
       </section>
 
-      {/* 4. METODOLOGÍA EDITORIAL DE JARED */}
       <section id="metodologia-section" className="lx-method" aria-labelledby="lx-method-title">
         <div className="lx-method-heading">
           <h2 id="lx-method-title">Formación pensada para aplicar</h2>
@@ -380,6 +294,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
         <div className="lx-method-grid">
           <article>
             <GraduationCap aria-hidden="true" />
+<<<<<<< Updated upstream
             <h3>Acceso académico</h3>
             <p>
               Consulta tus cursos y solicita asistencia para ingresar al aula y revisar tus materiales.
@@ -387,10 +302,16 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
             <span>
               <CheckCircle2 aria-hidden="true" /> Seguimiento de tu matrícula
             </span>
+=======
+            <h3>Campus Moodle 4.x + Bunny.net</h3>
+            <p>Aulas virtuales sincronizadas mediante WebServices REST, con video, foros de debate y entrega de proyectos.</p>
+            <span><CheckCircle2 aria-hidden="true" /> Acceso al campus tras el pago</span>
+>>>>>>> Stashed changes
           </article>
           <article>
             <Bot aria-hidden="true" />
             <h3>Tutor RAG semántico</h3>
+<<<<<<< Updated upstream
             <p>
               Recuperación semántica basada en los materiales de la plataforma para consultar dudas con referencias
               a los documentos consultados.
@@ -408,10 +329,21 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
             <span>
               <CheckCircle2 aria-hidden="true" /> Solicitudes con seguimiento
             </span>
+=======
+            <p>Recuperación semántica basada en los materiales de la plataforma para consultar dudas con referencias a las fuentes.</p>
+            <span><CheckCircle2 aria-hidden="true" /> Consulta sobre el contenido</span>
+          </article>
+          <article>
+            <ShieldCheck aria-hidden="true" />
+            <h3>Certificación verificable</h3>
+            <p>Diploma digital con código QR para verificar su autenticidad.</p>
+            <span><CheckCircle2 aria-hidden="true" /> Verificación de autenticidad</span>
+>>>>>>> Stashed changes
           </article>
         </div>
       </section>
 
+<<<<<<< Updated upstream
       {/* 7. GARANTÍA DE SATISFACCIÓN Y PREGUNTAS FRECUENTES */}
       <section className="lx-guarantee-section" aria-label="Preguntas frecuentes">
         <div className="lx-faq-container">
@@ -453,29 +385,26 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
       </section>
 
       {/* 8. IN-COMPANY CORPORATE DE JARED */}
+=======
+>>>>>>> Stashed changes
       <section id="in-company-section" className="lx-corporate" aria-labelledby="lx-corporate-title">
         <div>
-<<<<<<< HEAD
           <h2 id="lx-corporate-title">Capacitación para equipos de tecnología</h2>
           <p>Diseñamos mallas a medida para organizaciones, con cohortes cerradas, seguimiento del progreso y consultoría aplicada.</p>
-=======
-          <h2 id="lx-corporate-title">Capacitación para equipos de tecnología.</h2>
-          <p>
-            Diseñamos mallas a medida para organizaciones, con cohortes cerradas, seguimiento del progreso y
-            consultoría aplicada.
-          </p>
->>>>>>> origin/feature/danny-desarrollo
           <div className="lx-corporate-points">
+<<<<<<< Updated upstream
             <span>Atención para empresas</span>
             <span>Cohortes cerradas</span>
             <span>Seguimiento del aprendizaje</span>
+=======
+            <span>Facturación para empresas</span><span>Cohortes cerradas</span><span>Seguimiento del aprendizaje</span>
+>>>>>>> Stashed changes
           </div>
         </div>
-        <button type="button" onClick={() => setIsCorporateOpen(true)}>
-          <Building2 aria-hidden="true" /> Solicitar información <ArrowUpRight aria-hidden="true" />
-        </button>
+        <button type="button" onClick={() => setIsCorporateOpen(true)}><Building2 aria-hidden="true" /> Solicitar información <ArrowUpRight aria-hidden="true" /></button>
       </section>
 
+<<<<<<< Updated upstream
       {/* BOTÓN FLOTANTE WHATSAPP CONCIERGE */}
       <a
         href="https://wa.me/51954111044?text=Hola%20Lysandri%2C%20quisiera%20consultar%20sobre%20la%20matr%C3%ADcula%20y%20programas%20de%20Lysandri."
@@ -497,14 +426,18 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
       >
         <Bot aria-hidden="true" />
         <span>Consulta al asistente</span>
+=======
+      <button type="button" className="lx-chat-launcher" onClick={() => setIsAiOpen(true)} aria-label="Abrir asistente de programas">
+        <Bot aria-hidden="true" /><span>Consulta sobre un programa</span>
+>>>>>>> Stashed changes
       </button>
 
-<<<<<<< HEAD
-      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} cartItems={cartItems} onRemoveItem={removeFromCart} onClearCart={clearCart} />
+      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} cartItems={cartItems} onRemoveItem={removeFromCart} onClearCart={clearCart} onCheckoutDemo={(item) => { setIsCartOpen(false); setSelectedForCheckout(item); }} />
       <EditorialSyllabusModal isOpen={Boolean(selectedForSyllabus)} onClose={() => setSelectedForSyllabus(null)} playbook={selectedForSyllabus} onAddToCart={addToCart} onAskAi={askAi} onEnroll={handleEnroll} />
       <ExecutiveChatDrawer isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} activePlaybook={selectedForAi} onClearContext={() => setSelectedForAi(null)} />
       <CorporateInCompanyModal isOpen={isCorporateOpen} onClose={() => setIsCorporateOpen(false)} />
       <CheckoutModal isOpen={Boolean(selectedForCheckout)} onClose={() => setSelectedForCheckout(null)} playbook={selectedForCheckout} />
+<<<<<<< Updated upstream
 =======
       {/* DRAWERS Y MODALES */}
       <CartDrawer
@@ -558,6 +491,8 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
         playbook={selectedForCheckout[0] || null}
       />
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
     </div>
   );
 };

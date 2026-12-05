@@ -50,6 +50,11 @@ import { CuentaView } from './pages/CuentaView';
 import './admin-workspace.css';
 
 import { academicService } from './services/academicService';
+<<<<<<< Updated upstream
+=======
+import { demoCatalog } from './services/demoCatalog';
+import { enviarMensajeChat } from './services/api';
+>>>>>>> Stashed changes
 
 import {
   buildCategories,
@@ -369,11 +374,30 @@ const MarketplacePage: React.FC = () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
+<<<<<<< Updated upstream
       const programs = await academicService.getProgramInformation();
       setPlaybooks(programs.map(toCatalogCourse));
     } catch {
       setPlaybooks([]);
       setErrorMessage('No pudimos cargar los cursos. Inténtalo de nuevo en un momento.');
+=======
+      const programs = await academicService.getPrograms();
+
+      if (programs && programs.length > 0) {
+        setPlaybooks(programs.map(toCatalogCourse));
+      } else {
+        setPlaybooks(import.meta.env.DEV ? demoCatalog : []);
+      }
+    } catch (err: any) {
+      setPlaybooks(import.meta.env.DEV ? demoCatalog : []);
+      if (!import.meta.env.DEV) {
+        setErrorMessage(
+          err?.response?.data?.message ||
+            err?.message ||
+            'No se pudo conectar con el catálogo oficial del backend.'
+        );
+      }
+>>>>>>> Stashed changes
     } finally {
       setIsLoading(false);
     }

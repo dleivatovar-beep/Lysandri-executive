@@ -238,9 +238,10 @@ try {
     $tcpSocket = New-Object System.Net.Sockets.TcpClient
     $tcpConnectTask = $tcpSocket.BeginConnect($CloneHost, $ClonePort, $null, $null)
     $tcpWaitSuccess = $tcpConnectTask.AsyncWaitHandle.WaitOne(2000, $false)
-    if ($tcpWaitSuccess -and $tcpSocket.Connected) {
+    if ($tcpWaitSuccess) {
+        # Connected is not reliable until EndConnect completes the async socket handshake.
         $tcpSocket.EndConnect($tcpConnectTask)
-        $tcpConnected = $true
+        $tcpConnected = $tcpSocket.Connected
     }
     $tcpSocket.Close()
 } catch {

@@ -41,6 +41,7 @@ export const EditorialSyllabusModal: React.FC<EditorialSyllabusModalProps> = ({
   return (
     <div className="lx-syllabus-overlay">
       <div className="lx-syllabus-backdrop" onClick={onClose} aria-hidden="true" />
+<<<<<<< Updated upstream
       <div
         ref={dialogRef}
         role="dialog"
@@ -55,6 +56,13 @@ export const EditorialSyllabusModal: React.FC<EditorialSyllabusModalProps> = ({
         </button>
         <header className="lx-syllabus-intro">
           <span className="lx-syllabus-category">{playbook.category}</span>
+=======
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} tabIndex={-1} className="lx-syllabus-dialog">
+        <button type="button" className="lx-syllabus-close" onClick={onClose} data-dialog-close aria-label="Cerrar sílabo"><X aria-hidden="true" /></button>
+
+        <div className="lx-syllabus-intro">
+          <span className="lx-syllabus-category">{playbook.category}{playbook.isDemo && ' · Curso simulado'}</span>
+>>>>>>> Stashed changes
           <h2 id={titleId}>{playbook.title}</h2>
           <p id={descriptionId}>{silabo?.objetivo || playbook.description}</p>
           <span className="lx-syllabus-level">Nivel {levelName[playbook.tier]}</span>
@@ -76,6 +84,7 @@ export const EditorialSyllabusModal: React.FC<EditorialSyllabusModalProps> = ({
             </section>
           )}
 
+<<<<<<< Updated upstream
           <section className="lx-syllabus-section">
             <h3>Contenido del programa</h3>
             {silabo?.enRevision && <p className="lx-syllabus-review">Temario propuesto, pendiente de revisión académica.</p>}
@@ -89,13 +98,26 @@ export const EditorialSyllabusModal: React.FC<EditorialSyllabusModalProps> = ({
                 ))}
               </div>
             ) : <p className="lx-syllabus-review">El temario de este programa todavía no está publicado.</p>}
+=======
+          <section className="lx-syllabus-section lx-syllabus-pending">
+            <h3>Temario detallado</h3>
+            <p>{playbook.isDemo ? 'Estás en una demostración. Puedes recorrer el checkout; no se realizará ningún cobro ni matrícula.' : 'La malla de módulos todavía no está publicada en el catálogo. Esta vista muestra únicamente la información disponible del programa.'}</p>
+>>>>>>> Stashed changes
           </section>
           {silabo?.actividad && <section className="lx-syllabus-section">
             <h3>Actividad de aprendizaje</h3><p className="lx-syllabus-description">{silabo.actividad}</p>
           </section>}
 
-<<<<<<< HEAD
-          {!playbook.isDemo && (
+          {playbook.isDemo ? (
+            <div className="lx-syllabus-actions">
+              <button type="button" className="lx-syllabus-primary" onClick={() => { onEnroll?.(playbook); onClose(); }}>
+                <CreditCard aria-hidden="true" /> Probar flujo de compra <ArrowUpRight aria-hidden="true" />
+              </button>
+              <button type="button" className="lx-syllabus-secondary" onClick={() => { onAddToCart(playbook); onClose(); }}>
+                <ShoppingBag aria-hidden="true" /> Añadir al carrito
+              </button>
+            </div>
+          ) : (
             <div className="lx-syllabus-actions">
               {onEnroll && (
                 <button
@@ -126,6 +148,7 @@ export const EditorialSyllabusModal: React.FC<EditorialSyllabusModalProps> = ({
               </button>
             </div>
           )}
+<<<<<<< Updated upstream
 =======
           <div className="lx-syllabus-actions">
             {isPurchasable ? (
@@ -161,6 +184,8 @@ export const EditorialSyllabusModal: React.FC<EditorialSyllabusModalProps> = ({
             </button>
           </div>
 >>>>>>> origin/feature/danny-desarrollo
+=======
+>>>>>>> Stashed changes
         </div>
       </div>
     </div>
