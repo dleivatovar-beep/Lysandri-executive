@@ -37,7 +37,12 @@ public class Programa {
     private Integer duracionHoras;
     private boolean activo;
     private boolean precioAprobado;
+    private boolean verificacionTransferencia;
+    private boolean transferenciaDisponible;
+    private boolean pagoOnlineDisponible;
     private boolean esGratuito;
+    private Boolean disponibleParaCompra;
+    private String motivoNoDisponible;
     private OffsetDateTime fechaCreacion;
 
     public boolean isVerificacionVigente(java.time.Clock clock, long ttlHours) {

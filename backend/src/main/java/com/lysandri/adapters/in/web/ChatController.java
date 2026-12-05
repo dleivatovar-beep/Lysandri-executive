@@ -90,7 +90,7 @@ public class ChatController {
             }
 
             Programa programa = programaOpt.get();
-            if (!programa.isActivo() || !programa.isPrecioAprobado()) {
+            if (!programa.isActivo()) {
                 return ResponseEntity.badRequest().body(Map.of(
                         "error", "El programa especificado no está activo ni disponible para consultas"
                 ));
@@ -195,6 +195,7 @@ public class ChatController {
         responseBody.put("sources", response.fuentes());
         responseBody.put("tokensUsados", response.tokensUsados());
         responseBody.put("latenciaMs", response.latenciaMs());
+        responseBody.put("acciones", response.acciones());
         responseBody.put("sesionId", sesionId);
         if (returnToken != null) {
             responseBody.put("sessionToken", returnToken);

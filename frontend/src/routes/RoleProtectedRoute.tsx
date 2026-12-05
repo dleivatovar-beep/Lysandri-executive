@@ -19,6 +19,12 @@ export const getRoleHomePath = (
     case 'ADMIN':
       return '/admin/cursos';
 
+    case 'GERENTE':
+      return '/gerencia';
+
+    case 'CONTABILIDAD':
+      return '/contabilidad';
+
     case 'INSTRUCTOR':
       return '/profesor/cursos';
 

@@ -24,6 +24,13 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class BillingServiceAdapter implements BillingPort {
 
+    @org.springframework.beans.factory.annotation.Value("${app.runtime.mode:DESARROLLO}")
+    private String modoOperacion;
+    @org.springframework.beans.factory.annotation.Value("${app.fiscal.ruc:}")
+    private String rucEmisor="";
+    private void validarEmisionReal(){
+        if("OPERACION".equals(modoOperacion)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"La emisión tributaria requiere un proveedor de facturación electrónica configurado.");
+    }
     private final SpringDataComprobantePagoRepository repository;
     private final CorrelativoComprobantePort correlativoPort;
     private static final BigDecimal DIVISOR_IGV = new BigDecimal("1.18");
@@ -31,6 +38,7 @@ public class BillingServiceAdapter implements BillingPort {
     @Override
     @Transactional
     public ComprobantePago emitirComprobante(Orden orden) {
+        validarEmisionReal();
         log.info("Iniciando emisión de comprobante tributario para orden ID: {}", orden.getIdOrden());
 
         // Garantizar idempotencia si ya fue emitido
@@ -88,7 +96,7 @@ public class BillingServiceAdapter implements BillingPort {
         }
 
         // 6. Generación de Hash Digital SUNAT (DigestValue simulado SHA-256)
-        String rawDataToHash = String.format("20609812451|%s|%s|%08d|%s|%s|%s",
+        String rawDataToHash = String.format("%s|%s|%s|%08d|%s|%s|%s", rucEmisor,
                 tipoDoc, serie, siguienteCorrelativo, montoIgv, montoTotal, docCliente, LocalDateTime.now());
         String codigoHash = generarHashSha256(rawDataToHash);
         String medioPago = orden.getMetodoPago() != null ? orden.getMetodoPago() : "IZIPAY_ONLINE";
@@ -149,6 +157,7 @@ public class BillingServiceAdapter implements BillingPort {
     @Override
     @Transactional
     public ComprobantePago anularComprobante(Long idComprobante, String motivo) {
+        validarEmisionReal();
         ComprobantePagoEntity entity = repository.findById(idComprobante)
                 .orElseThrow(() -> new IllegalArgumentException("Comprobante no encontrado con ID: " + idComprobante));
 

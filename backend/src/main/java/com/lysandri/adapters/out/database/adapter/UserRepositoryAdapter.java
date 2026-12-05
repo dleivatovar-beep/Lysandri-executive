@@ -14,6 +14,13 @@ import java.util.Optional;
 @Component
 @RequiredArgsConstructor
 public class UserRepositoryAdapter implements UserRepositoryPort {
+    @org.springframework.beans.factory.annotation.Value("${app.runtime.mode:DESARROLLO}")
+    private String modoOperacion;
+    private boolean visibleEnOperacion(UsuarioEntity u){
+        if(!"OPERACION".equals(modoOperacion))return true;
+        return u.getEmail()==null || !u.getEmail().toLowerCase(java.util.Locale.ROOT).matches(".*(@example\\.(test|com|org)|\\.(invalid|test))$");
+    }
+
 
     private final SpringDataUserRepository repository;
 
@@ -40,15 +47,20 @@ public class UserRepositoryAdapter implements UserRepositoryPort {
     }
 
     @Override
+    public boolean activarRegistroPropio(Long idUser) {
+        return repository.activarRegistroPropio(idUser) == 1;
+    }
+
+    @Override
     public List<Usuario> listarTodos() {
-        return repository.findAll().stream()
+        return repository.findAll().stream().filter(this::visibleEnOperacion)
                 .map(this::toDomain)
                 .toList();
     }
 
     @Override
     public List<Usuario> listarPorRol(RolUsuario rol) {
-        return repository.findByRol(rol).stream()
+        return repository.findByRol(rol).stream().filter(this::visibleEnOperacion)
                 .map(this::toDomain)
                 .toList();
     }

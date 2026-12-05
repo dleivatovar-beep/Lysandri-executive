@@ -17,15 +17,14 @@ import {
 import { storeService, OrdenResponse } from '../../services/storeService';
 import { getApiErrorMessage } from '../../services/authService';
 
-type FilterStatus = 'TODAS' | 'PENDIENTE_PAGO' | 'PAGADO' | 'CANCELADO';
+type FilterStatus = 'TODAS' | 'PENDIENTE' | 'PAGADO' | 'CANCELADO';
 
 export const AdminManualPayments: React.FC = () => {
   const [orders, setOrders] = useState<OrdenResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<FilterStatus>('PENDIENTE_PAGO');
-
+  const [statusFilter, setStatusFilter] = useState<FilterStatus>('PENDIENTE');
   // Modal de aprobación y campos de verificación bancaria
   const [selectedOrderToApprove, setSelectedOrderToApprove] = useState<OrdenResponse | null>(null);
   const [inputNumeroOperacion, setInputNumeroOperacion] = useState('');
@@ -126,7 +125,7 @@ export const AdminManualPayments: React.FC = () => {
     setErrorMessage('');
     try {
       const data = await storeService.listarOrdenes(statusFilter, search.trim() || undefined);
-      setOrders(data);
+      setOrders(data.filter(o => ['TRANSFERENCIA','YAPE','PLIN','DEPOSITO','TRANSFERENCIA_BANCARIA'].includes((o.metodoPago || '').toUpperCase())));
     } catch (err: any) {
       setErrorMessage(getApiErrorMessage(err));
     } finally {
@@ -157,8 +156,9 @@ export const AdminManualPayments: React.FC = () => {
     setInputMontoVerificado(orden.total ? String(orden.total) : '');
     setInputMonedaVerificada(orden.moneda || 'USD');
     // Fecha de hoy por defecto en formato YYYY-MM-DD
-    const today = new Date().toISOString().split('T')[0];
-    setInputFechaAbono(today);
+    const ahora = new Date();
+    const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+    setInputFechaAbono(local);
     setInputMetodoPago(orden.metodoPago || 'TRANSFERENCIA');
     setInputNotasAdmin('');
     setInputObservacionVerificacion('');
@@ -167,7 +167,7 @@ export const AdminManualPayments: React.FC = () => {
   };
 
   const handleConfirmApproval = async () => {
-    if (!selectedOrderToApprove) return;
+    if (!selectedOrderToApprove || isApproving) return;
     setApprovalErrorMessage('');
 
     // Validaciones estrictas de campos bancarios obligatorios
@@ -204,9 +204,8 @@ export const AdminManualPayments: React.FC = () => {
       setApprovalErrorMessage('La fecha en que se realizó el abono bancario es obligatoria.');
       return;
     }
-    const fechaDate = new Date(inputFechaAbono + 'T00:00:00Z');
-    const tomorrow = new Date(Date.now() + 86400000);
-    if (fechaDate > tomorrow) {
+    const fechaDate = new Date(inputFechaAbono);
+    if (Number.isNaN(fechaDate.getTime()) || fechaDate.getTime() > Date.now() + 300000) {
       setApprovalErrorMessage('La fecha de abono no puede ser futura.');
       return;
     }
@@ -220,7 +219,7 @@ export const AdminManualPayments: React.FC = () => {
         cuentaDestino: inputCuentaDestino.trim(),
         montoVerificado: montoNum,
         monedaVerificada: inputMonedaVerificada.trim().toUpperCase(),
-        fechaAbono: new Date(inputFechaAbono + 'T12:00:00Z').toISOString(),
+        fechaAbono: fechaDate.toISOString(),
         metodoPago: inputMetodoPago,
         notasAdmin: inputNotasAdmin.trim() || undefined,
         observacionVerificacion: inputObservacionVerificacion.trim() || undefined,
@@ -246,7 +245,7 @@ export const AdminManualPayments: React.FC = () => {
 
   // Métricas calculadas
   const metrics = useMemo(() => {
-    const pendientes = orders.filter((o) => o.estadoOrden === 'PENDIENTE_PAGO');
+    const pendientes = orders.filter((o) => o.estadoOrden === 'PENDIENTE');
     const pagadas = orders.filter((o) => o.estadoOrden === 'PAGADO');
     const totalRecaudado = pagadas.reduce((acc, curr) => acc + (Number(curr.total) || 0), 0);
 
@@ -366,7 +365,7 @@ export const AdminManualPayments: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              { value: 'PENDIENTE_PAGO', label: 'Pendientes' },
+              { value: 'PENDIENTE', label: 'Pendientes' },
               { value: 'PAGADO', label: 'Pagadas' },
               { value: 'TODAS', label: 'Todas' },
             ] as const
@@ -419,7 +418,7 @@ export const AdminManualPayments: React.FC = () => {
             No se encontraron órdenes con este criterio
           </h3>
           <p className="mt-1 text-xs text-slate-500">
-            {statusFilter === 'PENDIENTE_PAGO'
+            {statusFilter === 'PENDIENTE'
               ? 'No hay transferencias pendientes de revisión en este momento.'
               : 'Prueba cambiando los filtros o el término de búsqueda.'}
           </p>
@@ -427,7 +426,7 @@ export const AdminManualPayments: React.FC = () => {
       ) : (
         <div className="grid gap-4">
           {filteredOrders.map((orden) => {
-            const isPendiente = orden.estadoOrden === 'PENDIENTE_PAGO';
+            const isPendiente = orden.estadoOrden === 'PENDIENTE';
             const metodo = orden.metodoPago || 'TRANSFERENCIA';
 
             return (
@@ -476,7 +475,7 @@ export const AdminManualPayments: React.FC = () => {
                           </>
                         ) : (
                           <>
-                            <CheckCircle2 className="h-3 w-3" /> Pago Confirmado
+                            <CheckCircle2 className="h-3 w-3" /> {orden.estadoOrden === 'PAGADO' ? 'Pago confirmado' : orden.estadoOrden === 'CANCELADO' ? 'Cancelado' : orden.estadoOrden === 'REEMBOLSADO' ? 'Reembolsado' : 'Fallido'}
                           </>
                         )}
                       </span>
@@ -605,7 +604,7 @@ export const AdminManualPayments: React.FC = () => {
                           <ShieldCheck className="h-4 w-4" />
                           <span>Verificar Abono y Aprobar</span>
                         </button>
-                      ) : (
+                      ) : orden.estadoOrden === 'PAGADO' ? (
                         <div className="flex flex-col items-end gap-2">
                           <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                             <Check className="h-3.5 w-3.5" />
@@ -623,7 +622,7 @@ export const AdminManualPayments: React.FC = () => {
                             </button>
                           )}
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -683,8 +682,8 @@ export const AdminManualPayments: React.FC = () => {
                     }`}
                   >
                     {approvalSuccessOrder.moodleMatriculaSincronizada
-                      ? 'Pago Aprobado y Matrícula Moodle Activa'
-                      : 'Pago Aprobado - Matrícula Moodle Pendiente'}
+                      ? 'Pago aprobado y acceso activado'
+                      : 'Pago aprobado'}
                   </h4>
                   <p
                     className={`mt-1 text-xs ${
@@ -694,8 +693,8 @@ export const AdminManualPayments: React.FC = () => {
                     }`}
                   >
                     {approvalSuccessOrder.moodleMatriculaSincronizada
-                      ? 'El abono fue validado contablemente en PostgreSQL, la orden está PAGADA y los accesos de Moodle quedaron sincronizados.'
-                      : 'El abono fue validado y la orden está PAGADA. El aprovisionamiento en Moodle se procesará mediante la cola Outbox o reintento administrativo.'}
+                      ? 'El abono quedó registrado y el acceso al curso está activado.'
+                      : 'El abono quedó registrado y la orden está PAGADA. La entrega de accesos y los comprobantes se gestionan por separado.'}
                   </p>
                 </div>
 
@@ -746,7 +745,7 @@ export const AdminManualPayments: React.FC = () => {
             ) : (
               <div className="mt-5 space-y-4">
                 {approvalErrorMessage && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500">
+                  <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500">
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>{approvalErrorMessage}</span>
                   </div>
@@ -840,6 +839,7 @@ export const AdminManualPayments: React.FC = () => {
                       N° Operación Bancario *
                     </label>
                     <input
+                      aria-label="Número de operación bancaria"
                       type="text"
                       required
                       value={inputNumeroOperacion}
@@ -851,10 +851,11 @@ export const AdminManualPayments: React.FC = () => {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Fecha del Abono Bancario *
+                      Fecha y hora del Abono Bancario *
                     </label>
                     <input
-                      type="date"
+                      aria-label="Fecha y hora del abono"
+                      type="datetime-local"
                       required
                       value={inputFechaAbono}
                       onChange={(e) => setInputFechaAbono(e.target.value)}
@@ -872,6 +873,7 @@ export const AdminManualPayments: React.FC = () => {
                       type="number"
                       step="0.01"
                       required
+                      aria-label="Monto verificado"
                       value={inputMontoVerificado}
                       onChange={(e) => setInputMontoVerificado(e.target.value)}
                       className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs outline-none focus:border-cyan-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
@@ -885,6 +887,7 @@ export const AdminManualPayments: React.FC = () => {
                     <input
                       type="text"
                       required
+                      aria-label="Moneda verificada"
                       value={inputMonedaVerificada}
                       onChange={(e) => setInputMonedaVerificada(e.target.value.toUpperCase())}
                       className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs outline-none focus:border-cyan-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"

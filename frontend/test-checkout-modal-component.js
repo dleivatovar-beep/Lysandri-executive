@@ -72,6 +72,7 @@ const source = compiled.outputFiles[0].text.replace(
 );
 fs.writeFileSync(compiledPath, source, 'utf8');
 const { CheckoutModal } = await import(pathToFileURL(compiledPath).href);
+const { storeService } = await import(pathToFileURL(path.resolve(import.meta.dirname, 'src/services/storeService.ts')).href);
 
 const playbook = {
   id: 1,
@@ -80,7 +81,11 @@ const playbook = {
   tier: 'ENTERPRISE',
   price: 799,
   currency: 'USD',
-  active: true,
+  activo: true,
+  disponibilidadVerificada: true,
+  disponibleParaCompra: true,
+  precioAprobado: true,
+  moodleVerificado: true,
 };
 const account = {
   id: 'bcp-oficial',
@@ -104,11 +109,11 @@ function resetStorage() {
   window.open = () => {};
 }
 
-function renderModal() {
+function renderModal(items) {
   return render(React.createElement(CheckoutModal, {
     isOpen: true,
     onClose: () => {},
-    playbook,
+    ...(items ? { items } : { playbook }),
   }));
 }
 
@@ -140,8 +145,9 @@ function createRequestCall(calls, handler) {
   };
 }
 
-function successfulAccountRequest() {
+function successfulAccountRequest(izipayDisponible = false) {
   getHandler = async (url) => {
+    if (url.includes('metodos-pago')) return { data: { izipayDisponible } };
     if (url.includes('cuentas-bancarias')) return { data: [account] };
     throw new Error(`GET inesperado: ${url}`);
   };
@@ -149,6 +155,22 @@ function successfulAccountRequest() {
 
 try {
   console.log('PRUEBAS DE INTERACCIÓN REAL: CheckoutModal con React Testing Library + jsdom');
+  // Una verificación local antigua no se presenta como compra comercial al cambiar de modo.
+  resetStorage();
+  successfulAccountRequest();
+  storeService.saveCheckoutIntent({
+    claveIdempotencia:'antigua-local',programId:playbook.programId,buyerScope:'guest_ana@empresa.pe',
+    email:'ana@empresa.pe',nombreCompleto:'Ana Temporal',metodoPago:'Transferencia Bancaria',
+    codigoOrden:'LOCAL-antigua-verificacion',status:'REGISTRADA',createdAt:Date.now()
+  },playbook.programId);
+  renderModal();
+  fireEvent.change(screen.getByPlaceholderText('c.mendoza@empresa.com'),{target:{value:'ana@empresa.pe'}});
+  await waitFor(()=>assert.equal(storeService.getCheckoutIntent('guest_ana@empresa.pe',playbook.programId),null));
+  assert.equal(screen.queryByText('LOCAL-antigua-verificacion'),null);
+  assert.equal(screen.queryByText('Verificación de transferencia guardada'),null);
+  cleanup();
+  console.log('PASS UI: la compra comercial no recupera una verificación LOCAL antigua.');
+
 
   // a. Compra invitada: el estado de intención se guarda antes de emitir la creación.
   resetStorage();
@@ -402,12 +424,10 @@ try {
   render(React.createElement(CheckoutModal, {
     isOpen: true,
     onClose: () => {},
-    playbook: { ...playbook, id: '-1' },
+    playbook: { ...playbook, programId: -1 },
   }));
-  await selectTransferAndFill('invalido@test.pe');
-  const invalidButton = screen.getByRole('button', { name: /Registrar Orden y Coordinar Transferencia/i });
-  fireEvent.click(invalidButton);
-  await screen.findByText(/El programa seleccionado no es válido o no está disponible para compra/);
+  await screen.findByText(/La inscripción de este programa todavía no puede confirmarse/);
+  assert.equal(screen.queryByText('Transferencia Bancaria', { exact: true }), null);
   assert.equal(calls.create.length, 0, 'Cero peticiones de creación para programa no válido');
   cleanup();
   assertions++;
@@ -416,7 +436,7 @@ try {
   // k. Izipay formToken: muestra formulario incrustado sin redirección externa
   resetStorage();
   calls = { guest: [], create: [] };
-  successfulAccountRequest();
+  successfulAccountRequest(true);
   window.KR = {
     setFormToken: () => Promise.resolve(),
     renderElements: () => Promise.resolve({ result: 'rendered' }),
@@ -432,6 +452,9 @@ try {
     },
   }));
   renderModal();
+  var tarjeta = await screen.findByRole('button', { name: /Tarjeta Online/ });
+  await waitFor(() => assert.equal(tarjeta.disabled, false));
+  fireEvent.click(tarjeta);
   fireEvent.change(screen.getByPlaceholderText('Ej. Carlos Alberto Mendoza Alarcón'), {
     target: { value: 'Carlos Mendoza' },
   });
@@ -454,7 +477,7 @@ try {
   // l. Validación de respuesta de checkout incompleta (formToken sin publicKey)
   resetStorage();
   calls = { guest: [], create: [] };
-  successfulAccountRequest();
+  successfulAccountRequest(true);
   postHandler = createRequestCall(calls, async () => ({
     data: {
       codigoOrden: 'ORD-INCOMPLETE',
@@ -463,6 +486,9 @@ try {
     },
   }));
   renderModal();
+  var tarjeta = await screen.findByRole('button', { name: /Tarjeta Online/ });
+  await waitFor(() => assert.equal(tarjeta.disabled, false));
+  fireEvent.click(tarjeta);
   fireEvent.change(screen.getByPlaceholderText('Ej. Carlos Alberto Mendoza Alarcón'), {
     target: { value: 'Carlos Mendoza' },
   });
@@ -483,7 +509,7 @@ try {
   // m. Manejo de error de inicialización y reintento de pasarela
   resetStorage();
   calls = { guest: [], create: [] };
-  successfulAccountRequest();
+  successfulAccountRequest(true);
   let removeFormsInvoked = false;
   window.KR = {
     setFormToken: () => Promise.reject(new Error('Fallo de inicialización de tarjeta')),
@@ -497,6 +523,9 @@ try {
     },
   }));
   renderModal();
+  var tarjeta = await screen.findByRole('button', { name: /Tarjeta Online/ });
+  await waitFor(() => assert.equal(tarjeta.disabled, false));
+  fireEvent.click(tarjeta);
   fireEvent.change(screen.getByPlaceholderText('Ej. Carlos Alberto Mendoza Alarcón'), {
     target: { value: 'Carlos Mendoza' },
   });
@@ -519,7 +548,48 @@ try {
   assertions += 2;
   console.log('PASS UI m & n: errores del SDK muestran reintento y reinicio de orden invoca KR.removeForms().');
 
-  console.log(`RESULTADO UI: ${assertions}/14 escenarios aprobados (interacciones DOM reales).`);
+  // o. El carrito completo llega al resumen, al payload y a la clave canónica.
+  resetStorage();
+  calls = { guest: [], create: [] };
+  successfulAccountRequest();
+  const secondPlaybook = {
+    ...playbook,
+    id: '202',
+    programId: 202,
+    title: 'Liderazgo Estratégico',
+    price: 299,
+  };
+  const selectedItems = [playbook, secondPlaybook];
+  postHandler = createRequestCall(calls, async (_url, data) => ({
+    data: { codigoOrden: 'ORD-MULTI-001', guestSessionToken: 'guest-token-test-101' },
+  }));
+  const multiModal = renderModal(selectedItems);
+  await selectTransferAndFill('multi@empresa.pe');
+  assert.ok(screen.getByText('FinOps y Transformación Digital Cloud'));
+  assert.ok(screen.getByText('Liderazgo Estratégico'));
+  assert.ok(screen.getByText(/Programas incluidos \(2\)/));
+  fireEvent.click(screen.getByRole('button', { name: /Registrar Orden y Coordinar Transferencia/i }));
+  await screen.findByText('ORD-MULTI-001');
+  assert.deepEqual(calls.create[0].data.programaIds, [101, 202]);
+  assert.equal(new Set(calls.create[0].data.programaIds).size, 2);
+  assert.ok(calls.create[0].data.programaTitulo.includes(playbook.title));
+  assert.ok(calls.create[0].data.programaTitulo.includes(secondPlaybook.title));
+  const multiKey = calls.create[0].config.headers['X-Idempotency-Key'];
+  assert.equal(storeService.resolveTargetKey([202, 101]), '101-202');
+  assert.equal(storeService.resolveTargetKey([101, 202]), '101-202');
+  assert.notEqual(storeService.resolveTargetKey([101, 203]), '101-202');
+  multiModal.rerender(React.createElement(CheckoutModal, {
+    isOpen: true,
+    onClose: () => {},
+    items: [secondPlaybook, playbook],
+  }));
+  assert.equal(storeService.getCheckoutIntent('guest_multi@empresa.pe', [202, 101])?.claveIdempotencia, multiKey);
+  assert.equal(storeService.getCheckoutIntent('guest_multi@empresa.pe', [101, 203]), null);
+  cleanup();
+  assertions++;
+  console.log('PASS UI o: todos los programas/precios se muestran y la petición y clave corresponden al conjunto completo.');
+
+  console.log(`RESULTADO UI: ${assertions}/15 escenarios aprobados (interacciones DOM reales).`);
 } finally {
   cleanup();
   axios.post = originalPost;

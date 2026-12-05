@@ -1,0 +1,14 @@
+TRANSFERENCIAS A INTERBANK
+
+La configuración production usa órdenes comerciales reales. No carga los registros locales de verificación.
+
+1. Completar las variables privadas de la plantilla .env.production.example y usar el perfil production. La JVM necesita recibir esas variables del servicio o gestor del servidor; no carga el archivo .env por sí sola.
+2. Mantener APP_TRANSFERENCIA_LOCAL_ENABLED=false. Las pruebas guardadas en sandbox_orders no se convierten ni se trasladan como ventas reales.
+3. En Administración > Cursos > Editar programa, cargar el importe y moneda definitivos y marcar Precio autorizado para venta real. Un cambio de importe o moneda requiere autorizar nuevamente el precio. Para la transferencia con entrega separada, el curso debe estar activo, tener precio autorizado y disponer de una cuenta habilitada en su moneda. La validación del aula sigue siendo necesaria antes de entregar accesos, y para los pagos online integrados.
+4. Confirmar la cuenta Interbank USD autorizada y el responsable que verificará los ingresos. La plataforma muestra los datos bancarios; no accede a la banca ni consulta el saldo.
+5. Una compra crea una orden PENDIENTE. El cliente realiza la transferencia y remite el comprobante con el código de orden por el canal de atención. La recepción actual del voucher se coordina por WhatsApp; no se ha implementado almacenamiento de vouchers en la plataforma.
+6. En Pagos Manuales, el encargado comprueba primero el ingreso en Interbank y registra número de operación, banco y cuenta de destino, importe, moneda y fecha del abono. El sistema valida esos datos, rechaza operaciones reutilizadas y guarda la identidad de quien aprobó.
+7. Con PAGOS_MANUALES_PROCESAR_ACCESOS=false, confirmar el abono devuelve la orden PAGADA sin llamar inmediatamente a las integraciones de entrega o facturación. Esos pasos deben gestionarse por separado. El estado PAGADO no acredita emisión de una boleta/factura ni entrega del curso.
+8. El correo requiere configuración y prueba de entrega. La emisión fiscal operativa está bloqueada hasta disponer de un proveedor real: no basta con completar el RUC. No activar el procesamiento posterior hasta que el responsable de cada integración lo haya validado.
+
+Quedan pendientes antes de publicar los avisos de seguridad del backend identificados en la revisión, el dominio/HTTPS, la configuración de los servicios reales y las comprobaciones en el servidor final. Este procedimiento no certifica que el despliegue ya esté aprobado.

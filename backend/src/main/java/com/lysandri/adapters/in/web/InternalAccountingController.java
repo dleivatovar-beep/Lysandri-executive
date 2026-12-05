@@ -44,32 +44,31 @@ import java.security.MessageDigest;
 @RestController
 @RequestMapping("/api/v1/internal/accounting")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'CONTABILIDAD', 'FINANZAS', 'AUDITOR')")
-@Tag(name = "Contabilidad Interna y Auditoría", description = "Endpoints de auditoría contable y reporte tributario protegidos por PIN interno")
+@PreAuthorize("hasRole('CONTABILIDAD')")
+@Tag(name = "Contabilidad Interna y Auditoría", description = "Endpoints internos protegidos por sesión y rol autorizado; admiten PIN adicional si se configura")
 public class InternalAccountingController {
 
     private final BillingPort billingPort;
     private final OrderRepositoryPort orderRepository;
     private final AccountingAuditPort accountingAuditPort;
+    private final org.springframework.core.env.Environment environment;
 
     @Value("${accounting.audit-pin:}")
     private String auditPin;
 
-    private static final String RUC_EMISOR = "20609812451";
-    private static final String RAZON_SOCIAL_EMISOR = "LYSANDRI";
+    @org.springframework.beans.factory.annotation.Value("${app.fiscal.ruc:}")
+    private String RUC_EMISOR = "";
+    @org.springframework.beans.factory.annotation.Value("${app.runtime.mode:DESARROLLO}")
+    private String modoOperacion;
+    @org.springframework.beans.factory.annotation.Value("${app.fiscal.razon-social:}")
+    private String RAZON_SOCIAL_EMISOR = "";
     private static final DateTimeFormatter FORMATO_FECHA_SUNAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     @GetMapping("/ventas")
     @Operation(
             summary = "Reporte consolidado de ventas, base imponible e IGV tributario",
-            description = "Endpoint contable interno protegido mediante sesión autorizada y cabecera X-Audit-PIN",
+            description = "Endpoint contable interno protegido mediante sesión y rol autorizados; el PIN adicional es opcional según configuración",
             parameters = {
-                    @Parameter(
-                            name = "X-Audit-PIN",
-                            in = ParameterIn.HEADER,
-                            required = true,
-                            description = "PIN de auditoría interna contable"
-                    ),
                     @Parameter(
                             name = "periodo",
                             in = ParameterIn.QUERY,
@@ -301,6 +300,9 @@ public class InternalAccountingController {
     public ResponseEntity<?> exportarTxtSire(
             @RequestHeader(value = "X-Audit-PIN", required = false) String pinHeader,
             @RequestParam(value = "periodo", required = false) String periodo) {
+        if("OPERACION".equals(modoOperacion) && !RUC_EMISOR.matches("[0-9]{11}"))
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message","Configura los datos fiscales del emisor antes de exportar un libro tributario."));
+
 
         if (!validarPin(pinHeader)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -529,7 +531,7 @@ public class InternalAccountingController {
     }
 
     @PostMapping("/comprobantes/{idComprobante}/anular")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CONTABILIDAD')")
+    @PreAuthorize("hasRole('CONTABILIDAD')")
     @Transactional
     @Operation(summary = "Anular un comprobante de pago emitido por causa tributaria")
     public ResponseEntity<?> anularComprobante(
@@ -540,7 +542,7 @@ public class InternalAccountingController {
 
         if (!validarPin(pinHeader)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Acceso denegado: PIN de auditoría no válido"));
+                    .body(Map.of("error", "Acceso denegado: PIN de auditoría no válido", "codigo", "AUDIT_PIN_INVALID"));
         }
 
         String motivo = (body != null && body.containsKey("motivo")) ? body.get("motivo") : "Anulación solicitada por administración contable";
@@ -568,7 +570,11 @@ public class InternalAccountingController {
     }
 
     private boolean validarPin(String pinHeader) {
-        if (pinHeader == null || pinHeader.isBlank() || auditPin == null || auditPin.isBlank()) {
+        if (auditPin == null || auditPin.isBlank()) {
+            // La sesión y el rol CONTABILIDAD ya se validan en los filtros y en este controlador.
+            return true;
+        }
+        if (pinHeader == null || pinHeader.isBlank()) {
             return false;
         }
         return MessageDigest.isEqual(

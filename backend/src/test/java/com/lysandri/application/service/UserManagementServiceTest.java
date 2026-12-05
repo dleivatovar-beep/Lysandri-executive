@@ -204,6 +204,15 @@ class UserManagementServiceTest {
     }
 
     @Test
+    void noDesactivaLaCuentaDeLaSesionActual(){
+        when(userRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(usuarioMock));
+        assertThrows(IllegalStateException.class,()->userManagementService.desactivarUsuario(1L,"Motivo","CARLOS@LYSANDRI.COM"));
+        verify(userRepositoryPort,never()).guardar(any());
+        verifyNoInteractions(userActivationPort,userAuditRepositoryPort);
+        assertTrue(usuarioMock.isActivo());
+    }
+
+    @Test
     void eliminarUsuario_exitoso() {
         when(userRepositoryPort.buscarPorId(1L)).thenReturn(Optional.of(usuarioMock));
         doNothing().when(userRepositoryPort).eliminar(1L);

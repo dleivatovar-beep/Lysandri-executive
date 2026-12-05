@@ -56,4 +56,16 @@ venv/
 *.bak
 *.dump
 .dev-orchestrator.lock
+.tunnel-session.json
 .backup-checkout/
+
+# Credenciales locales de demostración
+.pmv/
+backend/.pmv/
+
+# Local evaluation output
+backend/evaluacion/resultados/
+
+# Configuración privada de cada despliegue
+.env.*
+!.env*.example

@@ -73,6 +73,7 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
     program?.precio !== undefined && program?.precio !== null ? program.precio : (program ? 0 : 5)
   );
   const [moneda, setMoneda] = useState<string>(program?.moneda || 'USD');
+  const [precioAprobado, setPrecioAprobado] = useState(program?.precioAprobado === true);
   const [level, setLevel] = useState<TierLevel>((program?.level as TierLevel) || 'ENTERPRISE');
   const [duracion, setDuracion] = useState(
     program?.duracionPrograma || (program?.duracionHoras ? `${program.duracionHoras} Horas` : '6 Semanas')
@@ -121,6 +122,7 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
       setUploadedFileName('');
       setPrecio(program?.precio !== undefined && program?.precio !== null ? program.precio : (program ? 0 : 5));
       setMoneda(program?.moneda || 'USD');
+      setPrecioAprobado(program?.precioAprobado === true);
       setLevel((program?.level as TierLevel) || 'ENTERPRISE');
       setDuracion(
         program?.duracionPrograma || (program?.duracionHoras ? `${program.duracionHoras} Horas` : '6 Semanas')
@@ -312,7 +314,8 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
       ? Number(moodleCourseId)
       : null;
 
-    if (shouldPublish) {
+    const publicacionPorTransferencia = program?.transferenciaDisponible === true && precioAprobado;
+    if (shouldPublish && !publicacionPorTransferencia) {
       if (!idNum) {
         alert('Regla de negocio: Todo programa publicado en la tienda debe estar vinculado a un curso de Moodle LMS. Para guardarlo sin vinculación, elija "Guardar como Borrador".');
         setStep(2);
@@ -354,7 +357,7 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
         moodleEstadoVerificacion: desvincularMoodleRequested ? 'SIN_VINCULACION' : ((moodleEstadoVerificacion as any) || (idNum ? 'PENDIENTE_VERIFICACION' : 'SIN_VINCULACION')),
         desvincularMoodle: desvincularMoodleRequested,
         activo: desvincularMoodleRequested ? false : shouldPublish,
-        precioAprobado: program?.precioAprobado !== undefined ? program.precioAprobado : true,
+        precioAprobado,
       };
 
       await onSave(payload);
@@ -656,6 +659,15 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
           {/* PASO 2: COSTO E INFORMACIÓN */}
           {step === 2 && (
             <div className="space-y-5 animate-fadeIn">
+              <div className="space-y-3">
+                <label className="block text-xs font-bold">Moneda del precio
+                  <select aria-label="Moneda del precio" value={moneda} onChange={e => {setMoneda(e.target.value);setPrecioAprobado(false);}} className="ml-3 rounded border border-slate-500 bg-transparent p-2">
+                    <option value="USD">Dólares (USD)</option><option value="PEN">Soles (PEN)</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={precioAprobado} onChange={e => setPrecioAprobado(e.target.checked)} />Precio autorizado para venta real</label>
+                <p className="text-xs">Marca esta opción cuando la empresa confirme el importe. Al cambiar el precio o la moneda tendrás que autorizarlo nuevamente.</p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
@@ -677,6 +689,7 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
                             if (cleanVal === '') cleanVal = '0';
                           }
                           setPrecio(cleanVal);
+                          setPrecioAprobado(false);
                         }
                       }}
                       onBlur={() => {
@@ -691,7 +704,7 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
                     />
                   </div>
                   <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block">
-                    Precio total facturado (incluye IGV 18% y opción a Factura con RUC).
+                    Importe total del curso en la moneda seleccionada. La emisión del comprobante se gestiona por separado.
                   </span>
                 </div>
 
@@ -1070,7 +1083,7 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
                   <div>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-mono">Costo del Programa</span>
                     <span className="font-mono text-lg font-black text-emerald-600 dark:text-emerald-400">
-                      S/. {(Number(precio) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
+                      {moneda === 'USD' ? 'USD' : 'S/'} {(Number(precio) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
 
@@ -1153,9 +1166,9 @@ export const ProgramEditorModal: React.FC<ProgramEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSubmit(true)}
-                  disabled={isSaving || !moodleVerificado}
+                  disabled={isSaving || (!moodleVerificado && !(program?.transferenciaDisponible && precioAprobado))}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-5 py-2 text-xs font-black text-white shadow-lg shadow-emerald-500/20 hover:opacity-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={!moodleVerificado ? 'Requiere curso verificado en Moodle para publicar' : 'Publica el programa en el catálogo comercial'}
+                  title={!moodleVerificado && !(program?.transferenciaDisponible && precioAprobado) ? 'Requiere curso verificado en Moodle para publicar' : 'Publica el programa en el catálogo comercial'}
                 >
                   <Check className="h-4 w-4" />
                   <span>{isSaving ? 'Publicando...' : 'Publicar Programa'}</span>

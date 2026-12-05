@@ -6,6 +6,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /** Disposable PostgreSQL only: deliberately ignores shared datasource environment variables. */
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class PostgresTestDatabase {
     private static PostgreSQLContainer<?> DATABASE;
     private static boolean containerStarted = false;
@@ -13,6 +14,7 @@ public abstract class PostgresTestDatabase {
     static PostgreSQLContainer<?> newContainer() {
         return new PostgreSQLContainer<>(DockerImageName.parse("pgvector/pgvector:pg16")
                 .asCompatibleSubstituteFor("postgres"))
+                .withInitScript("db/crear-rol-pruebas.sql")
                 .withDatabaseName("lysandri_test_db")
                 .withUsername("lysandri_test_runner")
                 .withPassword(java.util.UUID.randomUUID().toString());

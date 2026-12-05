@@ -1,0 +1,21 @@
+spring:
+  config:
+    import: classpath:application-operacion.yml
+  jpa:
+    show-sql: false
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+app:
+  internal-registration:
+    enabled: false
+    local-enabled: false
+  public-registration:
+    enabled: ${REGISTRO_PUBLICO_HABILITADO:false}

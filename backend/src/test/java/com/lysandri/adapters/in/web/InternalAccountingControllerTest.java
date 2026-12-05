@@ -43,6 +43,9 @@ class InternalAccountingControllerTest {
     @Mock
     private AccountingAuditPort accountingAuditPort;
 
+    @Mock
+    private org.springframework.core.env.Environment environment;
+
     @InjectMocks
     private InternalAccountingController accountingController;
 
@@ -51,6 +54,16 @@ class InternalAccountingControllerTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(accountingController, "auditPin", VALID_PIN);
+        ReflectionTestUtils.setField(accountingController, "RUC_EMISOR", "20609812451");
+        ReflectionTestUtils.setField(accountingController, "RAZON_SOCIAL_EMISOR", "LYSANDRI");
+    }
+
+    @Test
+    void operacionSinRucConfirmadoNoExportaLibroOficial(){
+        ReflectionTestUtils.setField(accountingController,"modoOperacion","OPERACION");
+        ReflectionTestUtils.setField(accountingController,"RUC_EMISOR","");
+        assertEquals(HttpStatus.CONFLICT,accountingController.exportarTxtSire(VALID_PIN,"2026-11").getStatusCode());
+        verifyNoInteractions(billingPort);
     }
 
     @Test
@@ -246,13 +259,12 @@ class InternalAccountingControllerTest {
     }
 
     @Test
-    void reporteVentas_pinNoConfigurado_deniegaAcceso() {
+    void reporteVentas_pinNoConfigurado_noExigeSegundoFactorOpcional() {
         ReflectionTestUtils.setField(accountingController, "auditPin", " ");
 
-        ResponseEntity<?> response = accountingController.obtenerReporteVentas(VALID_PIN);
+        ResponseEntity<?> response = accountingController.obtenerReporteVentas(null);
 
-        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
-        verifyNoInteractions(billingPort, orderRepository);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
     }
 
     @Test

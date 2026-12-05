@@ -23,6 +23,8 @@ import java.util.List;
 public class CatalogService implements CatalogUseCase {
 
     private final ProgramRepositoryPort programRepository;
+    @Value("${app.runtime.mode:DESARROLLO}")
+    private String modoOperacion;
     private final LmsClientPort lmsClientPort;
     private final Clock clock;
     private final long ttlHours;
@@ -43,10 +45,82 @@ public class CatalogService implements CatalogUseCase {
         this.transactionTemplate = java.util.Objects.requireNonNull(transactionTemplate, "transactionTemplate es obligatorio para garantizar transacciones reales");
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private TransferenciaLocalService transferenciaLocal;
+    @Autowired(required=false)
+    private com.lysandri.config.CuentasBancariasProperties cuentasBancarias;
+    @Value("${app.manual-payments.post-processing-enabled:true}")
+    private boolean procesarAccesosTrasPagoManual=true;
+
+
     @Override
     @Transactional(readOnly = true)
     public List<Programa> listarProgramasActivos() {
-        return programRepository.listarActivos();
+        if (!procesarAccesosTrasPagoManual) return programRepository.listarTodos().stream()
+            .map(this::agregarDisponibilidadCompra).filter(p -> Boolean.TRUE.equals(p.getDisponibleParaCompra())).toList();
+        return programRepository.listarActivos().stream()
+                .map(this::agregarDisponibilidadCompra)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Programa> consultarDisponibilidadCompra(List<Long> idsPrograma) {
+        if (idsPrograma == null || idsPrograma.isEmpty()
+                || idsPrograma.stream().anyMatch(id -> id == null || id <= 0)
+                || new java.util.HashSet<>(idsPrograma).size() != idsPrograma.size()) {
+            throw new IllegalArgumentException("La consulta de disponibilidad requiere IDs positivos y únicos.");
+        }
+        return programRepository.buscarPorIds(idsPrograma).stream()
+                .map(this::agregarDisponibilidadCompra)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Programa> listarProgramasInformativos() {
+        return programRepository.listarTodos().stream()
+                .filter(Programa::isActivo)
+                .map(this::agregarDisponibilidadCompra)
+                .map(programa -> {
+                    if("OPERACION".equals(modoOperacion) && !programa.isPrecioAprobado() && !programa.isVerificacionTransferencia()) programa.setPrecio(null);
+                    return programa;
+                })
+                .toList();
+    }
+
+    private Programa agregarDisponibilidadCompra(Programa programa) {
+        if (transferenciaLocal != null && transferenciaLocal.habilita(programa)) {
+            programa.setVerificacionTransferencia(true);
+            programa.setDisponibleParaCompra(true);
+            programa.setMotivoNoDisponible(null);
+            return programa;
+        }
+        String motivo = null;
+        if (!programa.isActivo()) {
+            motivo = "Programa no activo para venta comercial";
+        } else if (!programa.isPrecioAprobado()) {
+            motivo = "Precio comercial pendiente de aprobación";
+        } else if (programa.getPrecio() == null || programa.getPrecio().signum() < 0
+                || (programa.getPrecio().signum() == 0 && !programa.isEsGratuito())) {
+            motivo = "Precio comercial ausente o inválido";
+        } else if (programa.getMoneda() == null
+                || !java.util.Set.of("PEN", "USD").contains(programa.getMoneda().trim().toUpperCase())) {
+            motivo = "Moneda comercial ausente o no admitida";
+        } else if (programa.getMoodleCourseId() == null || !programa.isVerificacionVigente(clock, ttlHours)) {
+            motivo = "Vinculación con Moodle sin verificación vigente";
+        }
+
+        boolean transferencia = !procesarAccesosTrasPagoManual && programa.isActivo() && programa.isPrecioAprobado()
+            && programa.getPrecio()!=null && programa.getPrecio().signum()>0 && cuentasBancarias!=null
+            && cuentasBancarias.obtenerCuentas().stream().anyMatch(c -> c.isActivo()
+                && java.util.Set.of("bcp-oficial","interbank-oficial").contains(c.getId())
+                && c.getMoneda().equalsIgnoreCase(programa.getMoneda()));
+        programa.setTransferenciaDisponible(transferencia);
+        programa.setPagoOnlineDisponible(motivo == null);
+        programa.setDisponibleParaCompra(motivo == null || transferencia);
+        programa.setMotivoNoDisponible(transferencia ? null : motivo);
+        return programa;
     }
 
     @Override
@@ -181,6 +255,9 @@ public class CatalogService implements CatalogUseCase {
         if (slug == null || slug.isBlank()) {
             throw new ResourceNotFoundException("El slug no puede estar vacío");
         }
+        if (!procesarAccesosTrasPagoManual) return programRepository.buscarPorSlug(slug.trim())
+            .map(this::agregarDisponibilidadCompra).filter(p -> Boolean.TRUE.equals(p.getDisponibleParaCompra()))
+            .orElseThrow(() -> new ResourceNotFoundException("Programa no disponible para compra"));
         return programRepository.buscarActivoYAprobadoPorSlug(slug.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Programa no encontrado o no disponible para el slug: " + slug));
     }
@@ -191,6 +268,9 @@ public class CatalogService implements CatalogUseCase {
         if (idPrograma == null || idPrograma <= 0) {
             throw new ResourceNotFoundException("ID de programa inválido: " + idPrograma);
         }
+        if (!procesarAccesosTrasPagoManual) return programRepository.buscarPorId(idPrograma)
+            .map(this::agregarDisponibilidadCompra).filter(p -> Boolean.TRUE.equals(p.getDisponibleParaCompra()))
+            .orElseThrow(() -> new ResourceNotFoundException("Programa no disponible para compra"));
         return programRepository.buscarActivoYAprobadoPorId(idPrograma)
                 .orElseThrow(() -> new ResourceNotFoundException("Programa no encontrado o no disponible con ID: " + idPrograma));
     }
@@ -453,7 +533,7 @@ public class CatalogService implements CatalogUseCase {
             }
         }
 
-        if (cmd.precioAprobado() != null && cmd.precio() == null) {
+        if (cmd.precioAprobado() != null) {
             existente.setPrecioAprobado(cmd.precioAprobado());
         }
 
@@ -525,7 +605,10 @@ public class CatalogService implements CatalogUseCase {
 
         // Reglas de activación y publicación comercial
         if (cmd.activo() != null) {
-            if (cmd.activo()) {
+            if (cmd.activo() && !procesarAccesosTrasPagoManual && agregarDisponibilidadCompra(existente).isTransferenciaDisponible()) {
+                // Permitir gestionar el catálogo de transferencias sin declarar verificados los accesos.
+                existente.setActivo(true);
+            } else if (cmd.activo()) {
                 if (existente.getMoodleCourseId() == null) {
                     throw new IllegalArgumentException("No se puede publicar un programa sin vinculación a un curso de Moodle LMS. Vincule un curso antes de activarlo.");
                 }

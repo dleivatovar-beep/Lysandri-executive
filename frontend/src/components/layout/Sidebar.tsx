@@ -53,6 +53,8 @@ const ROLE_LABELS: Record<
   ESTUDIANTE: 'Espacio ejecutivo',
   INSTRUCTOR: 'Espacio docente',
   ADMIN: 'Administración',
+  CONTABILIDAD: 'Contabilidad',
+  GERENTE: 'Gerencia',
 };
 
 const ROLE_NAVIGATION: Record<
@@ -117,6 +119,11 @@ const ROLE_NAVIGATION: Record<
       icon: GraduationCap,
     },
     {
+      label: 'IA',
+      view: 'ADMIN_IA',
+      icon: Bot,
+    },
+    {
       label: 'Usuarios',
       view: 'USERS',
       icon: Users,
@@ -140,6 +147,15 @@ const ROLE_NAVIGATION: Record<
       label: 'In-Company',
       view: 'IN_COMPANY',
       icon: Building2,
+    },
+  ],
+
+  GERENTE: [{ label: 'Resumen de operaciones', view: 'ACCOUNTING', icon: ChartNoAxesColumnIncreasing }],
+  CONTABILIDAD: [
+    {
+      label: 'Área contable',
+      view: 'ACCOUNTING',
+      icon: ChartNoAxesColumnIncreasing,
     },
   ],
 };
@@ -174,7 +190,6 @@ export const Sidebar:
                 {collapsed ? <PanelLeftOpen className="h-5 w-5" aria-hidden="true" /> : <PanelLeftClose className="h-5 w-5" aria-hidden="true" />}
               </button>}
             </div>
-
             <nav aria-label={role === 'ADMIN' ? 'Navegación de administración' : 'Navegación de usuario'} className="space-y-1.5">
               {navigationItems.map(
                 (item) => {
@@ -210,7 +225,7 @@ export const Sidebar:
 
                       {role === 'ADMIN' ? (
                         <span className="lx-admin-nav-icon" aria-hidden="true">
-                          <LysandriAdminMark view={item.view} />
+                          {item.view === 'ADMIN_IA' ? <Icon /> : <LysandriAdminMark view={item.view} />}
                         </span>
                       ) : (
                         <span
@@ -233,7 +248,7 @@ export const Sidebar:
               )}
             </nav>
           </div>
-
+          <a href="/cuenta" className="block rounded px-3 py-3 text-sm font-semibold hover:text-cyan-500">Mi cuenta</a>
           {onLogout && (
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80">
               <button
@@ -279,6 +294,16 @@ const LysandriAdminMark: React.FC<{ view: ActiveView }> = ({ view }) => (
         <path d="M5.25 5.5h11.5A2.25 2.25 0 0 1 19 7.75v6.5a2.25 2.25 0 0 1-2.25 2.25h-6.5L6 19v-2.5h-.75A2.25 2.25 0 0 1 3 14.25v-6.5A2.25 2.25 0 0 1 5.25 5.5z" />
         <path d="M7 9.5h8M7 12.5h5" />
         <path className="lx-admin-icon-accent" d="M18.5 4.5h2" />
+      </>}
+      {view === 'MANUAL_PAYMENTS' && <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M3 9.5h18M6.5 15h4" />
+        <path className="lx-admin-icon-accent" d="m15 14.5 1.5 1.5 2.5-3" />
+      </>}
+      {view === 'IN_COMPANY' && <>
+        <path d="M4 20V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v15M15 10h4a1 1 0 0 1 1 1v9M2.5 20h19M8 20v-4h3v4" />
+        <path d="M7.5 8h.5M11.5 8h.5M7.5 11.5h.5M11.5 11.5h.5M17.5 14h.5M17.5 17h.5" />
+        <path className="lx-admin-icon-accent" d="M8 4h3" />
       </>}
       {view === 'ACCOUNTING' && <>
         <path d="M5.25 3.75h11.5A2.25 2.25 0 0 1 19 6v14H7a2 2 0 0 1-2-2z" />

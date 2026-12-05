@@ -15,15 +15,31 @@ public interface ChatRagUseCase {
             Long idDocumento,
             Integer pagina,
             String extracto,
-            Double similitud
-    ) {}
+            Double similitud,
+            String titulo,
+            String seccion,
+            String version,
+            String estado,
+            String url
+    ) {
+        public SourceCitation(Long idDocumento, Integer pagina, String extracto, Double similitud) {
+            this(idDocumento, pagina, extracto, similitud, null, null, null, null, null);
+        }
+    }
+
+    record AccionChat(String tipo, String etiqueta, String destino, String categoria) {}
 
     record ChatRagResponse(
             String respuesta,
             List<SourceCitation> fuentes,
             int tokensUsados,
-            long latenciaMs
-    ) {}
+            long latenciaMs,
+            List<AccionChat> acciones
+    ) {
+        public ChatRagResponse(String respuesta,List<SourceCitation> fuentes,int tokensUsados,long latenciaMs) {
+            this(respuesta,fuentes,tokensUsados,latenciaMs,List.of());
+        }
+    }
 
     ChatRagResponse procesarConsulta(ChatRagCommand command);
 }

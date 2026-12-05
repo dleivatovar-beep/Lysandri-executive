@@ -5,7 +5,6 @@ import React, {
 
 import {
   ArrowLeft,
-  CheckCircle2,
   LoaderCircle,
   ShieldAlert,
 } from 'lucide-react';
@@ -16,8 +15,8 @@ import animatedLogo from '../../assets/logo-animado.gif';
 import companyLogo from '../../assets/mi-logo.png';
 import { useAuth } from '../../context/AuthContext';
 import { getRoleHomePath } from '../../routes/RoleProtectedRoute';
-import { getApiErrorMessage } from '../../services/authService';
-import { informationRequestService } from '../../services/informationRequestService';
+import { authService, getApiErrorMessage, type CondicionesRegistro } from '../../services/authService';
+import { RecuperarCuenta } from './RecuperarCuenta';
 import './login-editorial.css';
 
 interface LoginViewProps {
@@ -29,14 +28,36 @@ export const LoginView:
     onBack,
   }) => {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { login, setSessionUser, logout } = useAuth();
+    const [tokenRecuperacion, setTokenRecuperacion] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('recuperar') || '');
+    const [recuperando, setRecuperando] = useState(() => window.location.hash.includes('recuperar=') || new URLSearchParams(window.location.search).get('modo') === 'recuperar');
+    useEffect(() => {
+      const recibirEnlace = () => {
+        const token = new URLSearchParams(window.location.hash.slice(1)).get('recuperar');
+        if (token) {
+          setTokenRecuperacion(token);
+          setRecuperando(true);
+        }
+      };
+      window.addEventListener('hashchange', recibirEnlace);
+      window.addEventListener('popstate', recibirEnlace);
+      return () => {
+        window.removeEventListener('hashchange', recibirEnlace);
+        window.removeEventListener('popstate', recibirEnlace);
+      };
+    }, []);
+    useEffect(() => {
+      if (tokenRecuperacion) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }, [tokenRecuperacion]);
 
     const [
       activeTab,
       setActiveTab,
-    ] = useState<
-      'login' | 'request'
-    >('login');
+    ] = useState<'login' | 'register'>(() =>
+      new URLSearchParams(window.location.search).get('modo') === 'registro'
+        ? 'register'
+        : 'login',
+    );
 
     const [
       typedText,
@@ -58,11 +79,6 @@ export const LoginView:
       setErrorMessage,
     ] = useState('');
 
-    const [
-      successMessage,
-      setSuccessMessage,
-    ] = useState('');
-
     // Inicio de sesión
     const [
       email,
@@ -74,10 +90,15 @@ export const LoginView:
       setPassword,
     ] = useState('');
 
-    // Solicitud de información
+    // Registro de acceso interno
     const [
       fullName,
       setFullName,
+    ] = useState('');
+
+    const [
+      lastName,
+      setLastName,
     ] = useState('');
 
     const [
@@ -89,6 +110,36 @@ export const LoginView:
       phone,
       setPhone,
     ] = useState('');
+
+    const [registrationArea,setRegistrationArea] = useState('CLIENTE');
+    const [registrationRoles,setRegistrationRoles]=useState<string[]>(['CLIENTE']);
+    const roleNames:Record<string,string>={CLIENTE:'Cliente Ejecutivo',ADMINISTRACION:'Administración',CONTABILIDAD:'Contabilidad',GERENCIA:'Gerencia'};
+    useEffect(()=>{
+      if(activeTab!=='register')return;
+      const controller=new AbortController();
+      void authService.opcionesRegistro(controller.signal).then(data=>{
+        if(!controller.signal.aborted)setRegistrationRoles(data.roles.filter(r=>r in roleNames));
+      }).catch(()=>{});
+      return ()=>controller.abort();
+    },[activeTab]);
+    const [registrationPassword, setRegistrationPassword] = useState('');
+    const [registrationPasswordAgain, setRegistrationPasswordAgain] = useState('');
+    const [registrationConditions, setRegistrationConditions] = useState<CondicionesRegistro | null>();
+    const [registrationTerms, setRegistrationTerms] = useState(false);
+    const [registrationPrivacy, setRegistrationPrivacy] = useState(false);
+    const [registrationMessage, setRegistrationMessage] = useState('');
+
+    useEffect(() => {
+      if (activeTab !== 'register' || registrationArea !== 'CLIENTE') return;
+      const controller = new AbortController();
+      setRegistrationConditions(undefined);
+      void authService.condicionesRegistro(controller.signal).then(conditions => {
+        if (!controller.signal.aborted) setRegistrationConditions(conditions);
+      }).catch(() => {
+        if (!controller.signal.aborted) setRegistrationConditions(null);
+      });
+      return () => controller.abort();
+    }, [activeTab, registrationArea]);
 
     const fullText =
       'Eleva tu flujo de trabajo';
@@ -155,39 +206,64 @@ export const LoginView:
       };
     }, []);
 
-    const changeTab = (
-      tab:
-        | 'login'
-        | 'request',
-    ) => {
+    const changeTab = (tab: 'login' | 'register') => {
       setActiveTab(tab);
+      setRegistrationPassword('');
+      setRegistrationPasswordAgain('');
       setErrorMessage('');
-      setSuccessMessage('');
+      setRegistrationMessage('');
     };
 
-    const submitInformationRequest =
+    const submitRegistration =
       async () => {
-        await informationRequestService
-          .create({
-            nombreCompleto:
-              fullName.trim(),
+        if (!fullName.trim() || !lastName.trim()) {
+          throw new Error('Ingresa nombres y apellidos completos.');
+        }
+        if (registrationPassword.length < 10) {
+          throw new Error('La contraseña debe tener al menos 10 caracteres.');
+        }
+        if (registrationPassword !== registrationPasswordAgain) {
+          throw new Error('Las contraseñas no coinciden.');
+        }
 
-            email:
-              requestEmail
-                .trim()
-                .toLowerCase(),
-
-            telefono:
-              phone.trim(),
+        if (registrationArea === 'CLIENTE') {
+          if (!registrationConditions || !registrationTerms || !registrationPrivacy) {
+            throw new Error('Revisa y acepta las condiciones de registro y privacidad.');
+          }
+          const resultado = await authService.register({
+            nombre: fullName.trim(), apellidos: lastName.trim(),
+            email: requestEmail.trim().toLowerCase(), password: registrationPassword,
+            telefono: phone.trim(), aceptaTerminos: registrationTerms,
+            aceptaPrivacidad: registrationPrivacy, version: registrationConditions.version,
           });
+          if (!resultado.pendienteActivacion) {
+            setSessionUser(resultado.sesion, resultado.sesion.token);
+            navigate(getRoleHomePath(resultado.sesion.rol), { replace: true });
+            return;
+          }
+          setRegistrationMessage(resultado.mensaje);
+          setRegistrationPassword('');
+          setRegistrationPasswordAgain('');
+          return;
+        }
 
-        setFullName('');
-        setRequestEmail('');
-        setPhone('');
+        const registro = await authService.registerInternal({
+          nombres: fullName.trim(),
+          apellidos: lastName.trim(),
+          email: requestEmail.trim().toLowerCase(),
+          password: registrationPassword,
+          telefono: phone.trim(),
+          area: registrationArea,
+        });
 
-        setSuccessMessage(
-          'Recibimos tu solicitud. Nos pondremos en contacto contigo.',
-        );
+        const authenticatedUser = {
+          id: registro.id,
+          nombre: registro.nombre,
+          email: registro.email,
+          rol: registro.rol,
+        };
+        setSessionUser(authenticatedUser, registro.token);
+        navigate(getRoleHomePath(registro.rol), { replace: true });
       };
 
     const submitLogin =
@@ -224,17 +300,13 @@ export const LoginView:
         }
 
         setErrorMessage('');
-        setSuccessMessage('');
         setIsSubmitting(true);
 
         try {
-          if (
-            activeTab ===
-            'request'
-          ) {
-            await submitInformationRequest();
-          } else {
+          if (activeTab === 'login') {
             await submitLogin();
+          } else {
+            await submitRegistration();
           }
         } catch (error) {
           setErrorMessage(
@@ -295,20 +367,27 @@ export const LoginView:
             <div className="lx-login-mobile-brand lg:hidden"><img src={companyLogo} alt="" /><span>LYSANDRI <small>EXECUTIVE</small></span></div>
             <div className="lx-login-intro mb-7">
               <h2 className="lx-login-heading mb-2">
-                {activeTab ===
+                {recuperando ? (tokenRecuperacion ? 'Cambia tu contraseña.' : 'Recupera tu cuenta.') : activeTab ===
                 'login'
+<<<<<<< HEAD
                   ? 'Accede a tu cuenta'
                   : 'Hablemos de formación'}
+=======
+                  ? 'Accede a tu cuenta.'
+                  : 'Crea tu cuenta.'}
+>>>>>>> origin/feature/danny-desarrollo
               </h2>
 
               <p>
-                {activeTab ===
+                {recuperando ? (tokenRecuperacion ? 'Elige una nueva contraseña para volver a ingresar.' : 'Cambia tu contraseña o solicita ayuda si no la recuerdas.') : activeTab ===
                 'login'
                   ? 'Ingresa tus credenciales para continuar con tus programas.'
-                  : 'Déjanos tus datos para recibir información sobre los programas.'}
+                  : 'Completa tus datos y elige el rol de tu cuenta.'}
               </p>
             </div>
 
+            {recuperando ? <RecuperarCuenta key={tokenRecuperacion || 'solicitud'} token={tokenRecuperacion} emailInicial={email} onCambio={logout}
+              onBack={() => { setRecuperando(false); setTokenRecuperacion(''); setActiveTab('login'); setErrorMessage(''); window.history.replaceState(null, '', window.location.pathname); }} /> : <>
             {/* Pestañas */}
             <div className="lx-login-tabs mb-7 flex" aria-label="Tipo de acceso">
               <button
@@ -328,13 +407,13 @@ export const LoginView:
                 type="button"
                 onClick={() =>
                   changeTab(
-                    'request',
+                    'register',
                   )
                 }
-                aria-pressed={activeTab === 'request'}
-                className={`lx-login-tab ${activeTab === 'request' ? 'is-active' : ''}`}
+                aria-pressed={activeTab === 'register'}
+                className={`lx-login-tab ${activeTab === 'register' ? 'is-active' : ''}`}
               >
-                Solicitar información
+                Personal
               </button>
             </div>
 
@@ -348,17 +427,13 @@ export const LoginView:
               </div>
             )}
 
-            {successMessage && (
-              <div role="status" className="lx-login-alert is-success mb-5 flex items-start gap-3 px-4 py-3 text-sm">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-
-                <span>
-                  {successMessage}
-                </span>
+            {registrationMessage ? (
+              <div className="space-y-4">
+                <p role="status" className="lx-login-alert is-success px-4 py-3 text-sm">{registrationMessage}</p>
+                <button type="button" onClick={() => changeTab('login')} className="lx-login-link text-sm">Volver a iniciar sesión</button>
+                <button type="button" onClick={() => navigate('/activar-cuenta')} className="lx-login-link ml-4 text-sm">Solicitar otro enlace</button>
               </div>
-            )}
-
-            <form
+            ) : <form
               key={activeTab}
               onSubmit={
                 handleSubmit
@@ -413,6 +488,7 @@ export const LoginView:
                     <button
                       type="button"
                       className="lx-login-link text-xs font-medium"
+                      onClick={() => { setRecuperando(true); setErrorMessage(''); }}
                     >
                       ¿Olvidaste tu contraseña?
                     </button>
@@ -422,16 +498,31 @@ export const LoginView:
                 <>
                   <InputField
                     id="fullName"
-                    label="Nombre completo"
+                    label="Nombres"
                     type="text"
                     value={
                       fullName
                     }
+<<<<<<< HEAD
                     placeholder="Ingresa tu nombre completo"
                     autoComplete="name"
+=======
+                    placeholder="Ej. Carlos Alberto"
+                    autoComplete="given-name"
+>>>>>>> origin/feature/danny-desarrollo
                     onChange={
                       setFullName
                     }
+                  />
+
+                  <InputField
+                    id="lastName"
+                    label="Apellidos"
+                    type="text"
+                    value={lastName}
+                    placeholder="Ej. Mendoza Alarcón"
+                    autoComplete="family-name"
+                    onChange={setLastName}
                   />
 
                   <InputField
@@ -455,26 +546,53 @@ export const LoginView:
                     value={phone}
                     placeholder="Ingresa tu número de teléfono"
                     autoComplete="tel"
-                    onChange={
-                      setPhone
-                    }
+                    onChange={setPhone}
+                    required
+                  />
+<div className="lx-login-field">
+                    <label htmlFor="registrationArea" className="mb-1.5 block text-xs font-semibold">Rol de la cuenta</label>
+                    <select id="registrationArea" value={registrationArea} onChange={event=>{setRegistrationArea(event.target.value);setErrorMessage('');setRegistrationMessage('');}} className="h-12 w-full px-4 text-sm" required disabled={isSubmitting}>
+                      {registrationRoles.map(role=><option key={role} value={role}>{roleNames[role]}</option>)}
+                    </select>
+                  </div>
+
+                  <InputField
+                    id="registrationPassword"
+                    label="Contraseña (mínimo 10 caracteres)"
+                    type="password"
+                    value={registrationPassword}
+                    placeholder="Crea una contraseña segura"
+                    autoComplete="new-password"
+                    onChange={setRegistrationPassword}
                   />
 
-                  <p className="lx-login-consent text-xs leading-relaxed">
-                    Al enviar este formulario
-                    autorizas a Lysandri a
-                    comunicarse contigo para
-                    proporcionarte información
-                    sobre sus programas de
-                    capacitación.
-                  </p>
+                  <InputField
+                    id="registrationPasswordAgain"
+                    label="Confirma tu contraseña"
+                    type="password"
+                    value={registrationPasswordAgain}
+                    placeholder="Repite la contraseña"
+                    autoComplete="new-password"
+                    onChange={setRegistrationPasswordAgain}
+                  />
+
+                  {registrationArea === 'CLIENTE' ? (
+                    registrationConditions ? <fieldset disabled={isSubmitting} className="lx-login-consent space-y-3 text-sm">
+                      <legend className="mb-2 font-semibold">Condiciones de registro y privacidad</legend>
+                      <p>{registrationConditions.terminos}</p>
+                      <label className="flex items-start gap-2"><input type="checkbox" checked={registrationTerms} onChange={event => setRegistrationTerms(event.target.checked)} required />Acepto los términos de registro.</label>
+                      <p>{registrationConditions.privacidad}</p>
+                      <label className="flex items-start gap-2"><input type="checkbox" checked={registrationPrivacy} onChange={event => setRegistrationPrivacy(event.target.checked)} required />Acepto el tratamiento de datos descrito.</label>
+                    </fieldset> : <p role="status" className="lx-login-subtle text-sm">{registrationConditions === undefined ? 'Cargando condiciones de registro…' : 'No se pudieron cargar las condiciones. Inténtalo nuevamente.'}</p>
+                  ) : <p className="lx-login-subtle text-sm">El registro de personal requiere la red privada y la autorización de Lysandri.</p>}
+
                 </>
               )}
 
               <button
                 type="submit"
                 disabled={
-                  isSubmitting
+                  isSubmitting || (activeTab === 'register' && registrationArea === 'CLIENTE' && !registrationConditions)
                 }
                 className="lx-login-submit mt-6 flex h-12 w-full items-center justify-center gap-2 text-sm font-bold"
               >
@@ -486,13 +604,14 @@ export const LoginView:
                   ? activeTab ===
                     'login'
                     ? 'Iniciando sesión...'
-                    : 'Enviando solicitud...'
+                    : 'Creando cuenta...'
                   : activeTab ===
                       'login'
                     ? 'Ingresar a la plataforma'
-                    : 'Solicitar información'}
+                    : registrationArea === 'CLIENTE' ? 'Crear cuenta' : 'Crear cuenta y entrar'}
               </button>
-            </form>
+            </form>}
+            </>}
           </div>
         </div>
       </div>
@@ -506,6 +625,7 @@ interface InputFieldProps {
   value: string;
   placeholder: string;
   autoComplete: string;
+  required?: boolean;
   onChange: (
     value: string,
   ) => void;
@@ -519,6 +639,7 @@ const InputField:
     value,
     placeholder,
     autoComplete,
+    required = true,
     onChange,
   }) => {
     return (
@@ -540,7 +661,7 @@ const InputField:
           autoComplete={
             autoComplete
           }
-          required
+          required={required}
           onChange={(event) =>
             onChange(
               event.target.value,

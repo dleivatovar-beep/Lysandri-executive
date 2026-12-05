@@ -1,0 +1,67 @@
+spring:
+  jpa:
+    show-sql: false
+  mail:
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:credencialesmyempresa@gmail.com}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+purchase:
+  sandbox:
+    enabled: false
+app:
+  recovery:
+    email-enabled: false
+  transferencia-local:
+    enabled: false
+  manual-payments:
+    post-processing-enabled: ${PAGOS_MANUALES_PROCESAR_ACCESOS:false}
+  fiscal:
+    ruc: ${FISCAL_RUC:}
+    razon-social: ${FISCAL_RAZON_SOCIAL:}
+  mail:
+    provider: ${CORREO_PROVEEDOR:smtp}
+    google:
+      client-id: ${GOOGLE_MAIL_CLIENT_ID:}
+      client-secret: ${GOOGLE_MAIL_CLIENT_SECRET:}
+      refresh-token: ${GOOGLE_MAIL_REFRESH_TOKEN:}
+    enabled: ${CORREO_INSTITUCIONAL_HABILITADO:false}
+  runtime:
+    mode: OPERACION
+  internal-registration:
+    enabled: false
+  outbox:
+    activation:
+      enabled: ${APP_OUTBOX_ACTIVATION_ENABLED:false}
+  bancos:
+    bcp:
+      banco: BCP
+      titular: Lisandro Rolando Gomez Baldeon
+      numero-cuenta: 355-38314750-0-04
+      moneda: POR_CONFIRMAR
+      cci: ''
+      activo: false
+    interbank:
+      banco: Interbank
+      titular: Lisandro Rolando Gomez Baldeon
+      numero-cuenta: 488-3421127895
+      cci: 003-488-013421127895-44
+      moneda: USD
+      activo: ${BANCO_INTERBANK_ACTIVO:true}
+    yape:
+      titular: Lisandro Rolando Gomez Baldeon
+      telefono: ''
+      activo: false
+    plin:
+      titular: Lisandro Rolando Gomez Baldeon
+      telefono: ''
+      activo: false
+izipay:
+  enabled: ${IZIPAY_ENABLED:false}
+stripe:
+  enabled: ${STRIPE_ENABLED:false}
+llm:
+  mock-allowed: false

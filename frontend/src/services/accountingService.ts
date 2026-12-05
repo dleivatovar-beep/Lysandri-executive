@@ -151,7 +151,7 @@ export const accountingService = {
     }
     if (!filename) {
       const cleanPeriodo = pTrim.replace('-', '');
-      filename = `LE20609812451${cleanPeriodo}00140100001111.txt`;
+      filename = `ventas-${cleanPeriodo}.txt`;
     }
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
