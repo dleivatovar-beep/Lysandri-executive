@@ -66,14 +66,10 @@ export const ProgramRow: React.FC<ProgramRowProps> = ({
         )}
       </div>
       <div className="lx-program-main">
-<<<<<<< Updated upstream
         <span className="lx-program-category">
           {playbook.category}
         </span>
           <span className="lx-program-tier">{playbook.tier === 'ENTERPRISE' ? 'Enterprise' : playbook.tier === 'ADVANCED' ? 'Advanced' : 'Essential'}</span>
-=======
-        <span className="lx-program-category">{playbook.category}{playbook.isDemo && <span className="lx-demo-label"> · Curso simulado</span>}</span>
->>>>>>> Stashed changes
         <h3>{playbook.title}</h3>
         <p>{playbook.description}</p>
         <div className="lx-program-meta">
@@ -84,7 +80,6 @@ export const ProgramRow: React.FC<ProgramRowProps> = ({
 
       <div className="lx-program-actions">
         <p className="lx-program-price">
-<<<<<<< Updated upstream
           <span>{isSample || playbook.verificacionTransferencia ? 'Precio referencial para verificar' : 'Precio'}</span>
           <strong>
             {playbook.price != null && Number.isFinite(playbook.price) && playbook.currency && ['PEN', 'USD'].includes(playbook.currency.toUpperCase())
@@ -93,10 +88,6 @@ export const ProgramRow: React.FC<ProgramRowProps> = ({
               ? 'Precio por confirmar'
               : 'Consultar precio'}
           </strong>
-=======
-          <span>Precio</span>
-          <strong>{playbook.isDemo ? 'Programa de muestra' : playbook.price != null ? new Intl.NumberFormat('es-PE', { style: 'currency', currency: playbook.currency || 'PEN' }).format(playbook.price) : 'Consultar precio'}</strong>
->>>>>>> Stashed changes
         </p>
         <button type="button" className="lx-program-primary" onClick={() => onPreviewSyllabus(playbook)}>
           <BookOpen aria-hidden="true" /> Ver sílabo <ArrowUpRight aria-hidden="true" />
@@ -122,30 +113,19 @@ export const ProgramRow: React.FC<ProgramRowProps> = ({
               transition: 'all 150ms ease',
             }}
           >
-<<<<<<< Updated upstream
             <CreditCard aria-hidden="true" style={{ width: '0.9rem', height: '0.9rem', color: '#49c9e8' }} /> Inscripción
-=======
-            <CreditCard aria-hidden="true" style={{ width: '0.9rem', height: '0.9rem', color: '#49c9e8' }} /> {playbook.isDemo ? 'Probar checkout' : 'Inscribirme'}
->>>>>>> Stashed changes
           </button>
         )}
         <div className="lx-program-secondary">
           <button type="button" onClick={() => onAskAi(playbook)}>
             <Bot aria-hidden="true" /> Consultar IA
           </button>
-<<<<<<< Updated upstream
           {isPurchasable || isSample ? (
             <button type="button" onClick={() => onAddToCart(playbook)}>
               {isInCart ? <Check aria-hidden="true" /> : <ShoppingCart aria-hidden="true" />}
               {isInCart ? 'En el carrito' : 'Añadir al carrito'}
             </button>
           ) : null}
-=======
-          <button type="button" onClick={() => onAddToCart(playbook)}>
-            {isInCart ? <Check aria-hidden="true" /> : <ShoppingCart aria-hidden="true" />}
-            {playbook.isDemo ? (isInCart ? 'En el carrito de prueba' : 'Añadir al carrito de prueba') : isInCart ? 'En el carrito' : 'Añadir al carrito'}
-          </button>
->>>>>>> Stashed changes
         </div>
       </div>
     </article>

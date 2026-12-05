@@ -132,6 +132,8 @@
 @media (prefers-reduced-motion: reduce) { .lx-chat-robot *, .lx-chat-robot[data-state] .lx-chat-robot-visor span { animation: none; } }
 
 .lx-corporate-dialog { background: var(--ov-panel); color: var(--ov-ink); box-shadow: 0 28px 70px rgba(2, 12, 22, .27); animation: lx-modal-in 300ms cubic-bezier(.16, 1, .3, 1) both; }
+.lx-corporate-dialog { width: min(100%, 46rem); max-height: min(92dvh, 54rem); border: 1px solid var(--ov-line); border-radius: 14px; }
+.lx-corporate-dialog > div:last-child { padding: clamp(1rem, 3vw, 1.75rem); }
 .lx-corporate-dialog .lx-overlay-header { background: var(--ov-paper); }
 .lx-corporate-dialog .lx-overlay-header > div { width: 100%; min-width: 0; }
 .lx-corporate-dialog .lx-overlay-header > div > div { min-width: 0; padding-right: .75rem; }
@@ -139,8 +141,32 @@
 .lx-corporate-dialog > div:last-child { background: var(--ov-panel); }
 .lx-corporate-dialog form > p, .lx-corporate-dialog form label, .lx-corporate-dialog .space-y-4 > p { color: var(--ov-ink); }
 .lx-corporate-dialog form label { font-size: .76rem; }
-.lx-corporate-dialog :is(input, textarea) { border-radius: 0; border: 1px solid var(--ov-line); background: var(--ov-paper); color: var(--ov-ink); caret-color: var(--ov-accent); }
+.lx-corporate-dialog :is(input, textarea) { min-height: 44px; border-radius: 7px; border: 1px solid var(--ov-line); background: var(--ov-paper); color: var(--ov-ink); caret-color: var(--ov-accent); transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease; }
+.lx-corporate-dialog textarea { min-height: 96px; padding-block: .7rem; }
 .lx-corporate-dialog :is(input, textarea)::placeholder { color: var(--ov-muted); }
+.lx-corporate-dialog :is(input, textarea):focus-visible { border-color: var(--ov-accent); outline: 2px solid color-mix(in srgb, var(--ov-accent) 28%, transparent); outline-offset: 1px; }
+.lx-corporate-dialog form > div:has(> label) label { display: block; margin-bottom: .35rem; color: var(--ov-ink); font-size: .78rem; font-weight: 650; }
+.lx-corporate-dialog form > div:has(> div > button) button[type="button"] { min-height: 42px; border-radius: 7px; border-color: var(--ov-line); background: var(--ov-paper); color: var(--ov-muted); line-height: 1.35; white-space: normal; }
+.lx-corporate-dialog form > div:has(> div > button) button[type="button"]:hover { border-color: var(--ov-accent); color: var(--ov-ink); }
+.lx-corporate-dialog form [role="alert"] { border-radius: 8px; background: color-mix(in srgb, #a64b58 16%, var(--ov-panel)); color: #ffdce1; line-height: 1.5; }
+.lx-corporate-dialog form > div:has(> div > a[href*="wa.me"]) { border-color: color-mix(in srgb, #168a68 35%, var(--ov-line)); border-radius: 9px; background: color-mix(in srgb, #168a68 8%, var(--ov-panel)); }
+.lx-corporate-dialog :is(button, a):focus-visible { outline: 2px solid var(--ov-accent); outline-offset: 3px; }
+.lx-corporate-dialog .lx-corporate-form { display: grid; gap: 1.25rem; }
+.lx-corporate-dialog .lx-corporate-form > div { margin-top: 0; }
+.lx-corporate-dialog .lx-corporate-form > div > label { color: var(--ov-ink); font-size: .8rem; font-weight: 650; }
+.lx-corporate-dialog .lx-corporate-choice { min-height: 44px; white-space: normal; text-align: left; line-height: 1.35; }
+.lx-corporate-dialog .lx-corporate-choice.border-indigo-500,
+.lx-corporate-dialog .lx-corporate-choice.border-cyan-500 { border-color: var(--ov-accent); background: color-mix(in srgb, var(--ov-accent) 12%, var(--ov-panel)); color: var(--ov-ink); }
+.lx-corporate-dialog .lx-corporate-contact { border: 1px solid var(--ov-line); border-radius: 9px; background: var(--ov-paper); }
+.lx-corporate-dialog .lx-corporate-contact :is(p, span) { color: var(--ov-ink); }
+.lx-corporate-dialog .lx-corporate-contact a { border-radius: 7px; background: #087f9f; color: #fff; }
+.lx-corporate-dialog .lx-corporate-contact a:hover { background: #076a83; }
+.lx-corporate-dialog .lx-corporate-form button[type="submit"] { min-height: 48px; border-radius: 8px; background: var(--ov-accent); color: var(--ov-panel); box-shadow: none; }
+.lx-corporate-dialog .lx-corporate-form button[type="submit"]:hover:not(:disabled) { filter: brightness(1.08); }
+.lx-corporate-dialog .lx-corporate-form button[type="submit"]:disabled { cursor: wait; opacity: .65; }
+.lx-corporate-dialog :is(input, textarea, button) { font-size: max(.8rem, 14px); }
+.lx-corporate-dialog ::selection { color: #071827; background: #53cbe5; }
+@media (max-width: 540px) { .lx-corporate-dialog .lx-corporate-form .grid-cols-3 { grid-template-columns: 1fr; } .lx-corporate-dialog .lx-corporate-form .grid-cols-2 { grid-template-columns: 1fr; } }
 .lx-corporate-dialog .text-slate-300, .lx-corporate-dialog .text-slate-400 { color: var(--ov-muted); }
 .lx-corporate-dialog .lx-overlay-primary { border-radius: 0; box-shadow: none; }
 .lx-corporate-dialog form button[type="button"] { color: var(--ov-muted); }

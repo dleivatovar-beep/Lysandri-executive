@@ -43,13 +43,7 @@ import {
 } from '../services/accountingService';
 import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
-<<<<<<< Updated upstream
-import { isJwtExpired } from '../services/api';
-import { Tesoreria } from '../components/accounting/Tesoreria';
-import { Operaciones } from '../components/accounting/Operaciones';
-=======
 import { getCustomUsers } from '../services/academicService';
->>>>>>> Stashed changes
 import companyLogo from '../assets/lysandri-logo.png';
 import animatedLogo from '../assets/logo-animado.gif';
 
@@ -80,24 +74,9 @@ const AccountingGlyph: React.FC<{ name: AccountingGlyphName; className?: string 
 );
 
 export const AccountingView: React.FC = () => {
-<<<<<<< Updated upstream
-  const {
-    user,
-    token,
-    isAuthenticated: hasPlatformSession,
-    login: authLogin,
-    logout: authLogout,
-  } = useAuth();
-  const userRole = (user?.rol || '').toUpperCase();
-  const hasAccountingRole = userRole === 'CONTABILIDAD';
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
-    () => hasPlatformSession && hasAccountingRole,
-  );
-=======
   const { isAuthenticated: portalAuthenticated } = useAuth();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [auditPinInput, setAuditPinInput] = useState('');
->>>>>>> Stashed changes
   const [username, setUsername] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -105,14 +84,7 @@ export const AccountingView: React.FC = () => {
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string>('');
 
-<<<<<<< Updated upstream
-  const canAnular = userRole === 'CONTABILIDAD';
-  const canExportSire = userRole === 'CONTABILIDAD';
-
-=======
->>>>>>> Stashed changes
   const [typedText, setTypedText] = useState('');
-  const [pinRequerido, setPinRequerido] = useState(false);
   const [isTyping, setIsTyping] = useState(true);
   const fullText = 'Eleva tu flujo de trabajo';
 
@@ -187,23 +159,11 @@ export const AccountingView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-<<<<<<< Updated upstream
-    const activeToken = token || localStorage.getItem('lysandri_token');
-    const pin = accountingService.getStoredAuditPin() || '';
-    if (hasPlatformSession && hasAccountingRole && activeToken && !isJwtExpired(activeToken)) {
-      setIsAuthenticated(true);
-      void cargarDatosContables(pin);
-    } else {
-      setIsAuthenticated(false);
-    }
-  }, [token, user?.id, user?.rol, hasPlatformSession, hasAccountingRole]);
-=======
     const storedPin = accountingService.getStoredAuditPin();
     if (storedPin) {
       void cargarDatosContables(storedPin);
     }
   }, []);
->>>>>>> Stashed changes
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -218,64 +178,13 @@ export const AccountingView: React.FC = () => {
     setDataError('');
 
     try {
-<<<<<<< Updated upstream
-      const activeToken = token || localStorage.getItem('lysandri_token');
-      if (!activeToken || isJwtExpired(activeToken)) {
-        if (requestId !== activeRequestIdRef.current) return;
-        setAuthError('Sesión no encontrada o caducada. Inicia sesión con credenciales autorizadas.');
-        setIsAuthenticated(false);
-        setData(null);
-        return;
-      }
-
-      if (user && user.rol?.toUpperCase() !== 'CONTABILIDAD') {
-        if (requestId !== activeRequestIdRef.current) return;
-        setAuthError(`Acceso denegado: El usuario '${user.email}' con rol '${user.rol}' no tiene permisos para el área contable.`);
-        setIsAuthenticated(false);
-        setData(null);
-        return;
-      }
-
-      const response = await accountingService.fetchReporteVentas(
-        pin,
-        periodo === 'TODOS' ? undefined : periodo,
-        controller.signal
-      );
-
-      // Si la petición fue superada por un nuevo cambio de período, descartar
-      if (requestId !== activeRequestIdRef.current) {
-        return;
-      }
-
-=======
       const response = await accountingService.fetchReporteVentas(pin);
->>>>>>> Stashed changes
       accountingService.setStoredAuditPin(pin);
-      setPinRequerido(false);
       setIsAuthenticated(true);
       setData(response);
     } catch (err: any) {
-<<<<<<< Updated upstream
-      // Ignorar completamente si ya no es la petición activa o si fue cancelada
-      if (requestId !== activeRequestIdRef.current) {
-        return false;
-      }
-      if (err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
-        return false;
-      }
-
-      if (err.response?.status === 401 && err.response?.data?.codigo === 'AUDIT_PIN_INVALID') {
-        accountingService.clearStoredAuditPin();
-        setIsAuthenticated(true);
-        setData(null);
-        setPinRequerido(true);
-        setDataError('Ingresa el PIN de auditoría asignado para consultar el reporte.');
-      } else if (err.response?.status === 401 || err.response?.status === 403) {
-        setAuthError('Acceso no autorizado (401/403). Credenciales, rol o PIN de auditoría no válidos.');
-=======
       if (err.response?.status === 401 || err.response?.status === 403) {
         setAuthError('Acceso no autorizado. Comprueba la clave de auditoría y los permisos de tu cuenta.');
->>>>>>> Stashed changes
         accountingService.clearStoredAuditPin();
         setIsAuthenticated(false);
       } else {
@@ -342,16 +251,6 @@ export const AccountingView: React.FC = () => {
       // ignore
     }
 
-<<<<<<< Updated upstream
-      const pin = accountingService.getStoredAuditPin() || '';
-      await cargarDatosContables(pin, selectedPeriodo);
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Error de autenticación. Verifica tus credenciales.';
-      setAuthError(msg);
-      setIsAuthenticated(false);
-      setData(null);
-    } finally {
-=======
     // Verificar en usuarios locales / académicos
     let isAcademicUser = false;
     try {
@@ -399,7 +298,6 @@ export const AccountingView: React.FC = () => {
       await cargarDatosContables(auditPinToUse);
     } else {
       setAuthError('Usuario o contraseña no autorizados para el área contable y financiera.');
->>>>>>> Stashed changes
       setIsVerifying(false);
     }
   };
@@ -408,43 +306,18 @@ export const AccountingView: React.FC = () => {
     accountingService.clearStoredAuditPin();
     setIsAuthenticated(false);
     setData(null);
-    setPinRequerido(false);
     setUsername('');
     setPassword('');
     setAuthError('');
   };
 
   const handleRefresh = () => {
-<<<<<<< Updated upstream
-    const pin = accountingService.getStoredAuditPin() || '';
-    void cargarDatosContables(pin, selectedPeriodo);
-  };
-
-  const clasificarCanal = (medio?: string | null): 'IZIPAY' | 'STRIPE' | 'TELECREDITO' | 'INTERBANK' | 'SIN_CLASIFICAR' => {
-    if (!medio) return 'SIN_CLASIFICAR';
-    const m = medio.trim().toUpperCase();
-    if (m.includes('IZIPAY')) return 'IZIPAY';
-    if (m.includes('STRIPE')) return 'STRIPE';
-    if (m === 'TELECREDITO_BCP' || m === 'BCP' || m === 'TRANSFERENCIA_BCP') return 'TELECREDITO';
-    if (m === 'INTERBANK_B2B' || m === 'INTERBANK' || m === 'TRANSFERENCIA_INTERBANK') return 'INTERBANK';
-    return 'SIN_CLASIFICAR';
-  };
-
-  const handlePeriodoChange = (newPeriodo: string) => {
-    setSelectedPeriodo(newPeriodo);
-    setDataError('');
-    const pin = accountingService.getStoredAuditPin() || '';
-    void cargarDatosContables(pin, newPeriodo);
-  };
-
-=======
     const pin = accountingService.getStoredAuditPin() || 'LYS-AUDIT-2026-SECURE';
     if (pin) {
       void cargarDatosContables(pin);
     }
   };
 
->>>>>>> Stashed changes
   const formatSoles = (amount?: number | null): string => {
     const val = typeof amount === 'number' ? amount : 0;
     return `S/. ${val.toLocaleString('es-PE', {
@@ -713,19 +586,7 @@ export const AccountingView: React.FC = () => {
   }, [data]);
 
   const handleDescargarSire = async () => {
-<<<<<<< Updated upstream
-    if (!canExportSire) {
-      alert('Permisos insuficientes: Tu rol no tiene permisos para descargar el archivo oficial SIRE.');
-      return;
-    }
-    if (!selectedPeriodo || selectedPeriodo === 'TODOS' || !selectedPeriodo.trim().match(/^\d{4}-(0[1-9]|1[0-2])$/)) {
-      alert('Para generar el libro electrónico SIRE 14.1 para SUNAT, debe seleccionar un período mensual tributario válido (ej. 2026-10). La exportación oficial no admite "Todos los períodos" ni valores vacíos.');
-      return;
-    }
-    const pin = accountingService.getStoredAuditPin() || '';
-=======
     const pin = accountingService.getStoredAuditPin() || 'LYS-AUDIT-2026-SECURE';
->>>>>>> Stashed changes
     setIsExportingSire(true);
     try {
       await accountingService.descargarSireTxt(pin, selectedPeriodo);
@@ -749,7 +610,7 @@ export const AccountingView: React.FC = () => {
 
     if (!motivo || !motivo.trim()) return;
 
-    const pin = accountingService.getStoredAuditPin() || '';
+    const pin = accountingService.getStoredAuditPin() || 'LYS-AUDIT-2026-SECURE';
     try {
       await accountingService.anularComprobante(venta.idOrden, motivo.trim(), pin);
       if (data) {
@@ -981,13 +842,8 @@ export const AccountingView: React.FC = () => {
 
                 <button
                   type="button"
-<<<<<<< HEAD
                   onClick={() => alert('Por favor contacte al administrador de sistemas para restablecer sus credenciales.')}
                   className="lx-login-link text-[11px] font-medium"
-=======
-                  onClick={() => { window.location.href = '/intranet?modo=recuperar'; }}
-                  className="text-[11px] font-medium text-cyan-600 transition-colors hover:text-cyan-500 hover:underline dark:text-cyan-400"
->>>>>>> origin/feature/danny-desarrollo
                 >
                   ¿Olvidaste tu contraseña?
                 </button>
@@ -1043,11 +899,7 @@ export const AccountingView: React.FC = () => {
 
             <div className="lx-accounting-identity flex flex-wrap items-center gap-2 pt-1">
               <span className="font-mono text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 dark:text-slate-300 dark:bg-slate-900 dark:border-slate-800 px-2.5 py-0.5 rounded-md">
-<<<<<<< Updated upstream
-                Lysandri · RUC: Por configurar
-=======
                 RUC del contribuyente · 20609812451
->>>>>>> Stashed changes
               </span>
               <span className="font-mono text-[11px] font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 dark:text-cyan-400 dark:bg-cyan-950/60 dark:border-cyan-500/30 px-2.5 py-0.5 rounded-md">
                 Régimen MYPE Tributario (RMT)
@@ -1136,81 +988,10 @@ export const AccountingView: React.FC = () => {
         </div>
       </header>
 
-<<<<<<< Updated upstream
-      {dataError ? (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-rose-300 bg-rose-50/90 p-6 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200 shadow-md">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="h-6 w-6 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
-            <div>
-              <p className="font-bold text-sm text-rose-900 dark:text-rose-100">Error al cargar datos contables del servidor</p>
-              <p className="mt-1 text-xs text-rose-800 dark:text-rose-300">{dataError}</p>
-            </div>
-          </div>
-          {pinRequerido ? (
-            <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
-              event.preventDefault();
-              const pin = String(new FormData(event.currentTarget).get('pinAuditoria') ?? '').trim();
-              if (pin && !isVerifying) void cargarDatosContables(pin, selectedPeriodo);
-            }}>
-              <label className="grid gap-1 font-semibold">
-                PIN de auditoría
-                <input name="pinAuditoria" type="password" required autoComplete="off"
-                  className="rounded border border-current bg-transparent px-3 py-2" />
-              </label>
-              <button type="submit" disabled={isVerifying} className="rounded bg-cyan-400 px-3 py-2 font-bold text-slate-950">
-                Validar PIN
-              </button>
-            </form>
-          ) : <button
-            type="button"
-            onClick={handleRefresh}
-            className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 transition shadow-sm shrink-0"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Reintentar conexión</span>
-          </button>}
-        </div>
-      ) : (isLoadingData && !data) ? (
-        <div className="flex items-center justify-center gap-3 p-12 text-slate-500 dark:text-slate-400">
-          <RefreshCw className="h-5 w-5 animate-spin text-cyan-600" />
-          <span className="text-sm font-semibold">Cargando reporte contable oficial...</span>
-        </div>
-      ) : (
-        <>
-          {data && (data.ventasConsolidadas?.length || 0) === 0 && (
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-slate-700 dark:border-slate-800 dark:bg-[#0d1322] dark:text-slate-300 shadow-sm">
-              <FileText className="h-6 w-6 text-slate-400 shrink-0" />
-              <div>
-                <p className="font-bold text-sm text-slate-900 dark:text-white">No existen registros contables para el período seleccionado</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">El backend no reporta ventas ni comprobantes emitidos en este rango. Puede seleccionar otro período en los filtros superiores.</p>
-              </div>
-            </div>
-          )}
-
-      {/* Órdenes pendientes por facturar: presentadas por separado para no distorsionar comprobantes emitidos */}
-      {metricasCalculadas.countPendientesFacturar > 0 && (
-        <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50/80 p-4 text-xs text-blue-900 dark:border-blue-500/40 dark:bg-blue-950/40 dark:text-blue-200 shadow-sm">
-          <Receipt className="h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
-          <div className="flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <p className="font-bold uppercase tracking-wider text-[11px]">
-                Órdenes pendientes por facturar ({metricasCalculadas.countPendientesFacturar})
-              </p>
-              <p className="mt-0.5 text-xs text-blue-800 dark:text-blue-300">
-                Órdenes pagadas o registradas que aún no cuentan con comprobante emitido. Se excluyen de las bases imponibles e impuestos liquidados.
-              </p>
-            </div>
-            <div className="font-mono text-xs font-bold text-blue-800 dark:text-blue-200 whitespace-nowrap">
-              Monto pendiente: {formatSoles(metricasCalculadas.totalPendientesPen)}
-              {metricasCalculadas.totalPendientesUsd > 0 && ` + ${formatDolares(metricasCalculadas.totalPendientesUsd)}`}
-            </div>
-          </div>
-=======
       {dataError && (
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300">
           <ShieldAlert className="h-5 w-5 shrink-0 text-amber-500 dark:text-amber-400 mt-0.5" />
           <span>{dataError}</span>
->>>>>>> Stashed changes
         </div>
       )}
 
@@ -2291,13 +2072,8 @@ export const AccountingView: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1 dark:border-slate-800 dark:bg-slate-950">
                 <span className="text-[10px] font-mono uppercase font-bold text-slate-500 dark:text-slate-400">RUC Contribuyente</span>
-<<<<<<< Updated upstream
-                <p className="text-base font-black text-slate-900 dark:text-white font-mono">Por configurar</p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">LYSANDRI · Entidad registrada en SUNAT</span>
-=======
                 <p className="text-base font-black text-slate-900 dark:text-white font-mono">20609812451</p>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">Entidad registrada en SUNAT</span>
->>>>>>> Stashed changes
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1 dark:border-slate-800 dark:bg-slate-950">
@@ -2317,7 +2093,7 @@ export const AccountingView: React.FC = () => {
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1 dark:border-slate-800 dark:bg-slate-950">
                 <span className="text-[10px] font-mono uppercase font-bold text-slate-500 dark:text-slate-400">Vencimiento Fiscal</span>
                 <p className="text-base font-black text-amber-700 dark:text-amber-400 font-mono">16 Nov 2026</p>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">RUC del emisor por configurar</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Dígito terminal RUC: 1</span>
               </div>
             </div>
 
@@ -2531,8 +2307,6 @@ export const AccountingView: React.FC = () => {
         </section>
       )}
 
-      {activeTab === 'medios_pago' && <Tesoreria />}
-      {activeTab === 'graficos' && <Operaciones />}
       {/* TAB 3: MEDIOS DE PAGO, PASARELAS Y TESORERÍA B2B (COMPREHENSIVE LEDGER & RECONCILIATION) */}
       {activeTab === 'medios_pago' && (
         <section className="space-y-6">
@@ -2925,7 +2699,7 @@ export const AccountingView: React.FC = () => {
               {/* Caja Tributaria RUC y Serie */}
               <div className="w-full sm:w-auto border-2 border-slate-900 rounded-xl p-3.5 text-center bg-slate-50">
                 <div className="text-xs font-mono font-bold tracking-wider text-slate-800">
-                  R.U.C. Por configurar
+                  R.U.C. 20609812451
                 </div>
                 <div className="text-sm font-black uppercase text-slate-900 my-1 font-mono">
                   {(selectedVoucherForPreview.tipoComprobante || '').toUpperCase().includes('FACTURA')

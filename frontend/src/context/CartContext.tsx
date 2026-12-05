@@ -130,7 +130,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const stored = localStorage.getItem(CART_STORAGE_KEY);
       const items: Playbook[] = stored ? JSON.parse(stored) : [];
-<<<<<<< Updated upstream
       if (!Array.isArray(items)) return [];
       const uniqueItems = new Map<number, Playbook>();
       items.filter((item) => item && !isSampleProgram(item) && Number.isInteger(item.programId) && item.programId > 0)
@@ -150,9 +149,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         });
       return [...uniqueItems.values()];
-=======
-      return Array.isArray(items) ? items.filter((item) => item && (item.programId > 0 || item.isDemo)) : [];
->>>>>>> Stashed changes
     } catch {
       return [];
     }
@@ -278,7 +274,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [cartItems]);
 
-<<<<<<< Updated upstream
   const addToCart = (playbook: Playbook): boolean => {
     if (!playbook || !Number.isInteger(playbook.programId) || playbook.programId <= 0) return false;
     const cartItem = playbook;
@@ -289,10 +284,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn(`[Cart] El programa "${playbook.title}" no se puede añadir: ${motivo}`);
       return false;
     }
-=======
-  const addToCart = (playbook: Playbook) => {
-    if (!playbook || (playbook.programId <= 0 && !playbook.isDemo)) return;
->>>>>>> Stashed changes
     setCartItems((prev) => {
       if (prev.some((item) => item.programId === playbook.programId)) {
         return prev;

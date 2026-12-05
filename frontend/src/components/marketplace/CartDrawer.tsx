@@ -1,10 +1,5 @@
-<<<<<<< Updated upstream
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, LoaderCircle, ShoppingBag, Trash2, X, AlertCircle } from 'lucide-react';
-=======
-import React from 'react';
-import { ArrowRight, ShoppingBag, Trash2, X } from 'lucide-react';
->>>>>>> Stashed changes
 import { Playbook } from '../../types';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 import { isPlaybookPurchasable, getItemPrice, getUnpurchasableReason } from '../../context/CartContext';
@@ -17,7 +12,6 @@ interface CartDrawerProps {
   cartItems: Playbook[];
   onRemoveItem: (programId: number) => void;
   onClearCart: () => void;
-<<<<<<< Updated upstream
   verificationStatus: CartVerificationStatus;
   verificationError: string;
   onRetryVerification: () => void;
@@ -38,18 +32,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const checkoutLockRef = useRef(false);
-=======
-  onCheckoutDemo: (playbook: Playbook) => void;
-}
-
-const getItemPrice = (item: Playbook): number => {
-  if (item.tier === 'ENTERPRISE') return 950;
-  if (item.tier === 'ADVANCED') return 899;
-  return 799;
-};
-
-export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartItems, onRemoveItem, onClearCart, onCheckoutDemo }) => {
->>>>>>> Stashed changes
   const dialogRef = useDialogAccessibility<HTMLDivElement>(isOpen, onClose);
 
   useEffect(() => {
@@ -111,7 +93,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartIte
     setErrorMessage('');
   };
 
-<<<<<<< Updated upstream
   const handleCheckout = async () => {
     if (checkoutLockRef.current || isProcessing) return;
     if (cartItems.length === 0) return;
@@ -153,11 +134,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartIte
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo abrir el formulario de compra.');
       setIsProcessing(false);
     }
-=======
-  const handleCheckout = () => {
-    if (cartItems.length === 0) return;
-    onCheckoutDemo(cartItems[0]);
->>>>>>> Stashed changes
   };
 
   return (
@@ -190,7 +166,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartIte
         </header>
 
         <div className="lx-cart-content">
-<<<<<<< Updated upstream
           {errorMessage && (
             <p role="alert" className="lx-overlay-error">
               {errorMessage}
@@ -280,8 +255,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartIte
             </div>
           )}
 
-=======
->>>>>>> Stashed changes
           {cartItems.length === 0 ? (
             <div className="lx-cart-empty">
               <ShoppingBag aria-hidden="true" />
@@ -359,7 +332,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartIte
           )}
         </div>
 
-<<<<<<< Updated upstream
         {cartItems.length > 0 && (
           <footer className="lx-cart-summary">
             {hasMixedCurrencies ? (
@@ -419,15 +391,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, cartIte
             </p>
           </footer>
         )}
-=======
-        {cartItems.length > 0 && <footer className="lx-cart-summary">
-          <div><span>Total estimado</span><strong>US$ {total.toFixed(2)}</strong></div>
-          <button type="button" onClick={handleCheckout} className="lx-overlay-primary">
-            <>Continuar al checkout de prueba <ArrowRight aria-hidden="true" /></>
-          </button>
-          <p>Modo demostración · no se realizará ningún cobro.</p>
-        </footer>}
->>>>>>> Stashed changes
       </div>
     </div>
   );

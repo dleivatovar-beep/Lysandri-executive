@@ -1,11 +1,3 @@
-import React, { useState, useEffect } from 'react';
-import './checkout-modal.css';
-import {
-  X,
-  AlertCircle,
-  LoaderCircle,
-<<<<<<< Updated upstream
-=======
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './checkout-modal.css';
 import { VoucherWhatsApp } from './VoucherWhatsApp';
@@ -18,10 +10,6 @@ import {
   LoaderCircle,
   ShieldCheck,
   GraduationCap,
-  Sparkles,
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
   CreditCard,
   Smartphone,
   Building2,
@@ -29,18 +17,8 @@ import {
   Check,
   MessageCircle,
   ArrowRight,
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-  ExternalLink,
-=======
->>>>>>> origin/feature/danny-desarrollo
   CheckCircle2,
   HeartHandshake,
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
 } from 'lucide-react';
 import visaLogo from '../../assets/payment-logos/visa.svg';
 import mastercardLogo from '../../assets/payment-logos/mastercard.svg';
@@ -50,7 +28,7 @@ import yapeLogo from '../../assets/payment-logos/yape.png';
 import bcpLogo from '../../assets/payment-logos/bcp.svg';
 import interbankLogo from '../../assets/payment-logos/interbank.svg';
 import { Playbook } from '../../types';
-import { storeService } from '../../services/storeService';
+import { storeService, CuentaBancariaAprobada } from '../../services/storeService';
 import { useAuth } from '../../context/AuthContext';
 import { compraClientePruebaService } from '../../services/comprasPruebaService';
 import { CompraClientePrueba } from './CompraClientePrueba';
@@ -66,143 +44,9 @@ export interface CheckoutModalProps {
 
 export type PaymentMethod = 'IZIPAY' | 'YAPE_PLIN' | 'TRANSFERENCIA';
 
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-// Gestor centralizado de carga de script de Krypton (compartido entre sesiones)
-export type ScriptLoadStatus = 'IDLE' | 'LOADING' | 'LOADED' | 'FAILED';
-let kryptonScriptStatus: ScriptLoadStatus = 'IDLE';
-let kryptonScriptPromise: Promise<any> | null = null;
-
 // Contador global incremental para sesiones de Izipay (garantiza unicidad entre diferentes montajes)
 let globalSessionSequence = 0;
 
-// Estado de propiedad global del SDK entre instancias del componente
-export interface GlobalSdkOwnership {
-  activeRequestedSessionId: string | null;
-  activeOwnerSessionId: string | null;
-  ownerInstanceId: string | null;
-}
-
-export const getGlobalSdkOwnership = (): GlobalSdkOwnership => {
-  if (typeof window !== 'undefined') {
-    if (!(window as any).__krSdkOwnership) {
-      (window as any).__krSdkOwnership = {
-        activeRequestedSessionId: null,
-        activeOwnerSessionId: null,
-        ownerInstanceId: null,
-      };
-    }
-    return (window as any).__krSdkOwnership;
-  }
-  return {
-    activeRequestedSessionId: null,
-    activeOwnerSessionId: null,
-    ownerInstanceId: null,
-  };
-};
-
-export const resetGlobalSdkOwnership = (): void => {
-  const state = getGlobalSdkOwnership();
-  state.activeRequestedSessionId = null;
-  state.activeOwnerSessionId = null;
-  state.ownerInstanceId = null;
-};
-
-export const getKryptonScriptStatus = (): ScriptLoadStatus => kryptonScriptStatus;
-
-export const resetKryptonScriptLoader = (): void => {
-  kryptonScriptStatus = 'IDLE';
-  kryptonScriptPromise = null;
-  if (typeof document !== 'undefined') {
-    const existing = document.getElementById('izipay-krypton-client-sdk');
-    if (existing) {
-      existing.remove();
-    }
-  }
-};
-
-export const loadKryptonClientScript = (publicKey: string): Promise<any> => {
-  if (typeof window === 'undefined') {
-    return Promise.resolve(null);
-  }
-
-  if ((window as any).KR) {
-    kryptonScriptStatus = 'LOADED';
-    kryptonScriptPromise = null;
-    return Promise.resolve((window as any).KR);
-  }
-
-  if (kryptonScriptStatus === 'LOADING' && kryptonScriptPromise) {
-    return kryptonScriptPromise;
-  }
-
-  const scriptId = 'izipay-krypton-client-sdk';
-  if (typeof document !== 'undefined') {
-    const existing = document.getElementById(scriptId);
-    if (existing) {
-      existing.remove();
-    }
-  }
-
-  kryptonScriptStatus = 'LOADING';
-  kryptonScriptPromise = new Promise((resolve, reject) => {
-    if (typeof document === 'undefined') {
-      kryptonScriptStatus = 'LOADED';
-      kryptonScriptPromise = null;
-      resolve((window as any).KR || null);
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.id = scriptId;
-    script.src = 'https://static.micuentaweb.pe/static/js/krypton-client/V4.0/stable/kr-payment-form.min.js';
-    script.setAttribute('kr-public-key', publicKey);
-    script.setAttribute('kr-post-url-success', '');
-    script.setAttribute('kr-spa-mode', 'true');
-
-    script.onload = () => {
-      kryptonScriptStatus = 'LOADED';
-      kryptonScriptPromise = null;
-      resolve((window as any).KR);
-    };
-
-    script.onerror = () => {
-      kryptonScriptStatus = 'FAILED';
-      kryptonScriptPromise = null;
-      if (script.parentNode) {
-        script.parentNode.removeChild(script);
-      }
-      reject(new Error('Error de conexión al cargar la pasarela segura izipay. Por favor verifique su conexión e intente nuevamente.'));
-    };
-
-    document.head.appendChild(script);
-  });
-
-  return kryptonScriptPromise;
-};
-
-// Cola de serialización para operaciones asíncronas globales sobre el SDK (KR)
-let activeSdkOperationPromise: Promise<any> = Promise.resolve();
-
-export function enqueueSdkOperation<T>(op: () => Promise<T>): Promise<T> {
-  const nextPromise = activeSdkOperationPromise
-    .catch(() => {}) // Un fallo en operación previa no debe bloquear operaciones subsiguientes
-    .then(() => op());
-
-  activeSdkOperationPromise = nextPromise.then(() => {}, () => {});
-  return nextPromise;
-}
-
->>>>>>> origin/feature/danny-desarrollo
-=======
-// Contador global incremental para sesiones de Izipay (garantiza unicidad entre diferentes montajes)
-let globalSessionSequence = 0;
-
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   onClose,
@@ -272,11 +116,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [demoCompletedWith, setDemoCompletedWith] = useState<string | null>(null);
 
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-=======
   // Cuentas bancarias configurables desde el backend
   const [cuentasBancarias, setCuentasBancarias] = useState<CuentaBancariaAprobada[]>([]);
   const [cargandoCuentas, setCargandoCuentas] = useState(false);
@@ -638,9 +478,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setErrorMessage('');
   };
 
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
   // Auto-completar datos si el usuario ya tiene sesión iniciada
   useEffect(() => {
     if (user) {
@@ -653,8 +490,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   }, [user, isOpen]);
 
+  // Cargar cuentas bancarias oficiales.
   useEffect(() => {
-<<<<<<< Updated upstream
     if (isOpen && selectedItems.length > 0) {
       setErrorMessage('');
       setCargandoCuentas(true);
@@ -707,21 +544,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setOrdenRegistradaCodigo(null);
       setOrdenRegistradaMetodo(null);
     }
-<<<<<<< HEAD
-  }, [isOpen, playbook, user, email]);
->>>>>>> origin/feature/danny-desarrollo
-=======
   }, [isOpen, selectionKey, user, email, verificacionLocal]);
->>>>>>> origin/feature/danny-desarrollo
-=======
-    setDemoCompletedWith(null);
-    setErrorMessage('');
-  }, [playbook?.id, isOpen]);
->>>>>>> Stashed changes
 
   if (!isOpen || selectedItems.length === 0 || !activePlaybook) return null;
 
-<<<<<<< Updated upstream
   const getCalculatedPrice = (): number => {
     return selectedItems.reduce((acc, it) => {
       if (typeof it.price === 'number' && Number.isFinite(it.price) && it.price >= 0) {
@@ -731,28 +557,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }, 0);
   };
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-  const priceUsd = getPrice();
-  const pricePen = Math.round(priceUsd * 3.75);
-=======
-  const priceAmount = getPrice();
-  const priceCurrency = playbook.currency || 'USD';
->>>>>>> origin/feature/danny-desarrollo
-=======
   const priceAmount = getCalculatedPrice();
   const priceCurrency = activePlaybook.currency?.trim().toUpperCase() || '';
->>>>>>> origin/feature/danny-desarrollo
-=======
-  const getPrice = (): number => {
-    if (playbook.tier === 'ENTERPRISE') return 950;
-    if (playbook.tier === 'ADVANCED') return 899;
-    return 799;
-  };
-
-  const priceUsd = getPrice();
-  const pricePen = Math.round(priceUsd * 3.75);
->>>>>>> Stashed changes
 
   const handleDocumentoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const valor = e.target.value.replace(/\D/g, '');
@@ -814,18 +620,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
     if (!validateFields()) return;
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-    const parsedId = Number(playbook.id);
-    if (!playbook.id || isNaN(parsedId) || parsedId <= 0 || !Number.isInteger(parsedId)) {
-      setErrorMessage('El programa seleccionado no es válido o no está disponible para compra.');
-      return;
-    }
-    if (isSubmitting) return;
->>>>>>> origin/feature/danny-desarrollo
-=======
     const invalidItem = selectedItems.find(
       (p) => !Number.isInteger(p.programId) || p.programId <= 0
     );
@@ -834,24 +628,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
     if (isSubmitting || submissionLockRef.current) return;
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
 
     submissionLockRef.current = true;
     setIsSubmitting(true);
     setErrorMessage('');
 
-    if (playbook.isDemo) {
-      window.setTimeout(() => {
-        setDemoCompletedWith('Tarjeta · simulación');
-        setIsSubmitting(false);
-      }, 550);
-      return;
-    }
-
     try {
-<<<<<<< Updated upstream
       const scope = getBuyerScope();
       const key = getIdempotencyKey();
       const isGuest = !user || !user.id;
@@ -882,8 +664,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         createdAt: Date.now(),
       }, selectionKey);
 
-=======
->>>>>>> Stashed changes
       const response = await storeService.createCheckoutSession({
         programaIds: selectedItems.map((p) => p.programId),
         programaTitulo: selectedItems.length === 1 ? activePlaybook.title : selectedItems.map((p) => p.title).join(', '),
@@ -894,9 +674,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         numeroDocumento: numeroDocumento.trim(),
         nombreFacturacion: tipoComprobante === 'FACTURA' ? razonSocial.trim() : nombreCompleto.trim(),
         metodoPago: 'IZIPAY',
+        claveIdempotencia: key,
+        guestSessionToken: guestToken,
       });
 
-<<<<<<< Updated upstream
       if (!isMountedRef.current || !isOpen) return;
 
       if (response.formToken) {
@@ -910,43 +691,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         });
       } else if (response.checkoutUrl || response.stripeCheckoutUrl) {
         window.location.href = response.checkoutUrl || response.stripeCheckoutUrl!;
-=======
-      const targetUrl = response.checkoutUrl || response.stripeCheckoutUrl;
-      if (targetUrl) {
-        window.location.href = targetUrl;
->>>>>>> Stashed changes
       } else {
         throw new Error('No se pudo generar la sesión de pago con izipay Online');
       }
     } catch (err: any) {
+      if (!isMountedRef.current || !isOpen) return;
       setErrorMessage(
         err.response?.data?.message ||
           err.response?.data?.error ||
           err.message ||
           'Ocurrió un inconveniente al conectar con la pasarela izipay. Por favor intenta de nuevo o escríbenos por WhatsApp.'
       );
-<<<<<<< Updated upstream
     } finally {
       submissionLockRef.current = false;
-=======
->>>>>>> Stashed changes
       setIsSubmitting(false);
     }
   };
 
-  const handleWhatsAppConfirmation = async (methodName: string) => {
-    if (!validateFields()) return;
-
-    if (playbook.isDemo) {
-      setDemoCompletedWith(`${methodName} · simulación`);
-      return;
-    }
-
-    // Registrar intención de orden en storage
-    try {
-      await storeService.createCheckoutSession({
-<<<<<<< Updated upstream
-=======
   const handleManualOrderRegistration = async (metodoTecnico: 'TRANSFERENCIA' | 'YAPE' | 'PLIN', nombreVisible: string) => {
     if (isPracticeOrder) {
       if (!validateFields() || isSubmitting || submissionLockRef.current) return;
@@ -1061,41 +822,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }, selectionKey);
 
       const response = await storeService.createCheckoutSession({
-<<<<<<< HEAD
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
-        programaIds: [playbook.programId],
-        programaTitulo: playbook.title,
-=======
         programaIds: selectedItems.map((p) => p.programId),
         programaTitulo: selectedItems.length === 1 ? activePlaybook.title : selectedItems.map((p) => p.title).join(', '),
->>>>>>> origin/feature/danny-desarrollo
         email: email.trim(),
         nombreCompleto: nombreCompleto.trim(),
         telefono: telefono.trim(),
         tipoComprobante,
         numeroDocumento: numeroDocumento.trim(),
         nombreFacturacion: tipoComprobante === 'FACTURA' ? razonSocial.trim() : nombreCompleto.trim(),
-        metodoPago: methodName,
-      });
-    } catch {
-      // Continuar con apertura de WhatsApp incluso en modo desconectado
-    }
-
-    const message = `¡Hola Lysandri! He solicitado mi matrícula en el programa ejecutivo:\n\n` +
-      `Programa: *${playbook.title}*\n` +
-      `Método de pago: *${methodName}*\n` +
-      `Monto: $${priceUsd} USD (S/ ${pricePen.toLocaleString('es-PE')} PEN)\n\n` +
-      `Datos de inscripción:\n` +
-      `- *Nombres:* ${nombreCompleto.trim()}\n` +
-      `- *Correo:* ${email.trim()}\n` +
-      `- *Teléfono:* ${telefono.trim() || 'No especificado'}\n` +
-      `- *Comprobante Solicitado:* ${tipoComprobante} (${numeroDocumento.trim()})\n` +
-      (tipoComprobante === 'FACTURA' && razonSocial.trim() ? `- *Razón Social:* ${razonSocial.trim()}\n` : '') +
-      `\nAdjunto el comprobante de pago para la activación de mis credenciales en el Campus Virtual Moodle.`;
-<<<<<<< Updated upstream
-=======
         metodoPago: metodoTecnico,
         verificacionLocal,
         claveIdempotencia: key,
@@ -1146,87 +880,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     `Orden: ${ordenRegistradaCodigo}\nImporte de la orden: ${priceAmount} ${priceCurrency}\n\n` +
     '¿Podrían revisar el abono y confirmarme cuando el pago esté validado? Gracias.';
 
-<<<<<<< HEAD
-    const message =
-      `¡Hola Lysandri! He registrado mi orden de matrícula:\n\n` +
-      `📋 *Código de Orden:* ${ordenRegistradaCodigo}\n` +
-      `🎓 *Programa:* ${playbook.title}\n` +
-      `💳 *Método de Pago:* ${ordenRegistradaMetodo || 'Transferencia Bancaria'}\n` +
-      `💵 *Monto:* ${priceAmount} ${priceCurrency}\n\n` +
-      `📌 *Datos del Titular / Comprobante:*\n` +
-      `- *Nombres:* ${nombreCompleto.trim()}\n` +
-      `- *Correo:* ${email.trim()}\n` +
-      `- *Teléfono:* ${telefono.trim() || 'No especificado'}\n` +
-      `- *Comprobante:* ${tipoComprobante} (${numeroDocumento.trim()})\n` +
-      (tipoComprobante === 'FACTURA' && razonSocial.trim() ? `- *Razón Social:* ${razonSocial.trim()}\n` : '') +
-      `\nAdjunto mi comprobante de abono bancario para la verificación de nuestro equipo administrativo y posterior activación de credenciales en Moodle.`;
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
-
-    window.open(`https://wa.me/51941238905?text=${encodeURIComponent(message)}`, '_blank');
-  };
-
-
-  return (
-    <div className="lx-checkout-shell">
-      <button className="lx-checkout-backdrop" type="button" aria-label="Cerrar pago" onClick={onClose} />
-      <section className="lx-checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
-        <header className="lx-checkout-header">
-          <div className="lx-checkout-course"><h2 id="checkout-title">{playbook.title}</h2></div>
-          <div className="lx-checkout-price"><strong>S/ {pricePen.toLocaleString('es-PE')}</strong><span>${priceUsd} USD</span></div>
-          <button type="button" onClick={onClose} className="lx-checkout-close" aria-label="Cerrar"><X size={19} /></button>
-        </header>
-        {playbook.isDemo && <p role="note" className="lx-checkout-footnote" style={{ margin: '0.75rem 1.5rem 0', color: '#49c9e8' }}>Modo de prueba: puedes completar el flujo; no se procesará ningún pago ni matrícula.</p>}
-        {demoCompletedWith && <div role="status" className="lx-checkout-error" style={{ margin: '1rem 1.5rem 0', borderColor: '#1b9b78', color: '#a8f0d7' }}><Check size={18} /><span>Compra de demostración completada con {demoCompletedWith}. No se realizó ningún cobro ni matrícula real.</span></div>}
-        <form className="lx-checkout-body" onSubmit={handleSubmitIzipay}>
-          <section className="lx-checkout-section" aria-labelledby="checkout-data-heading">
-            <div className="lx-section-heading"><div><h3 id="checkout-data-heading">Tus datos</h3><p>Para emitir tu comprobante y habilitar el acceso.</p></div></div>
-            <div className="lx-fields-grid">
-              <label className="lx-field lx-field-wide"><span>Nombre completo</span><input autoComplete="name" value={nombreCompleto} onChange={(e) => setNombreCompleto(e.target.value)} placeholder="Ingresa tu nombre completo" /></label>
-              <label className="lx-field"><span>Correo electrónico</span><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Ingresa tu correo electrónico" /></label>
-              <label className="lx-field"><span>Celular <small>Opcional</small></span><input type="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Ingresa tu número de celular" /></label>
-            </div>
-            <fieldset className="lx-invoice-picker"><legend>Comprobante</legend><div className="lx-invoice-options">
-              <button type="button" aria-pressed={tipoComprobante === 'BOLETA'} className={tipoComprobante === 'BOLETA' ? 'is-selected' : ''} onClick={() => { setTipoComprobante('BOLETA'); setNumeroDocumento(''); }}><span>Boleta</span><small>DNI</small></button>
-              <button type="button" aria-pressed={tipoComprobante === 'FACTURA'} className={tipoComprobante === 'FACTURA' ? 'is-selected' : ''} onClick={() => { setTipoComprobante('FACTURA'); setNumeroDocumento(''); }}><span>Factura</span><small>RUC</small></button>
-            </div></fieldset>
-            <div className="lx-fields-grid lx-document-fields">
-              <label className="lx-field"><span>{tipoComprobante === 'BOLETA' ? 'DNI' : 'RUC'}</span><input inputMode="numeric" value={numeroDocumento} onChange={handleDocumentoChange} placeholder={`Ingresa tu ${tipoComprobante === 'BOLETA' ? 'DNI' : 'RUC'}`} /></label>
-              {tipoComprobante === 'FACTURA' && <label className="lx-field"><span>Razón social</span><input value={razonSocial} onChange={(e) => setRazonSocial(e.target.value)} placeholder="Ingresa la razón social" /></label>}
-            </div>
-          </section>
-          <section className="lx-checkout-section lx-payment-section" aria-labelledby="checkout-payment-heading">
-            <div className="lx-section-heading"><div><h3 id="checkout-payment-heading">Método de pago</h3><p>Elige cómo quieres completar tu matrícula.</p></div></div>
-            <div className="lx-payment-options" role="group" aria-label="Métodos de pago">
-              <button type="button" aria-pressed={paymentMethod === 'IZIPAY'} className={paymentMethod === 'IZIPAY' ? 'is-selected' : ''} onClick={() => setPaymentMethod('IZIPAY')}><CreditCard size={18} /><span>Tarjeta</span><small>Crédito o débito</small></button>
-              <button type="button" aria-pressed={paymentMethod === 'YAPE_PLIN'} className={paymentMethod === 'YAPE_PLIN' ? 'is-selected' : ''} onClick={() => setPaymentMethod('YAPE_PLIN')}><Smartphone size={18} /><span>Yape / Plin</span><small>Pago móvil</small></button>
-              <button type="button" aria-pressed={paymentMethod === 'TRANSFERENCIA'} className={paymentMethod === 'TRANSFERENCIA' ? 'is-selected' : ''} onClick={() => setPaymentMethod('TRANSFERENCIA')}><Building2 size={18} /><span>Transferencia</span><small>Banca móvil</small></button>
-            </div>
-            {paymentMethod === 'IZIPAY' && <div className="lx-method-panel" key="card"><div className="lx-method-intro"><div><h4>Pago seguro con tarjeta</h4><p>Ingresa los datos en la pasarela protegida.</p></div><span className="lx-secure-mark">256-bit SSL</span></div>
-              <div className="lx-brand-row" aria-label="Tarjetas aceptadas"><img src={visaLogo} alt="Visa" /><img src={mastercardLogo} alt="Mastercard" /><img src={amexLogo} alt="American Express" /><img src={dinersLogo} alt="Diners Club" /></div>
-              <button type="submit" className="lx-checkout-primary-action" disabled={isSubmitting}>{isSubmitting ? <><LoaderCircle size={17} className="lx-spinner" /> Conectando con izipay…</> : <>Continuar al pago <ArrowRight size={17} /><span>S/ {pricePen.toLocaleString('es-PE')}</span></>}</button>
-            </div>}
-            {paymentMethod === 'YAPE_PLIN' && <div className="lx-method-panel" key="wallet"><div className="lx-method-intro"><div><h4>Yape o Plin</h4><p>Transfiere desde tu billetera y envía la constancia.</p></div><img className="lx-yape-logo" src={yapeLogo} alt="Yape" /></div>
-              <div className="lx-account-row"><div><small>Número de pago</small><strong>941 238 905</strong></div><button type="button" onClick={() => handleCopy('941238905', 'yape-num')} aria-label="Copiar número de pago">{copiedKey === 'yape-num' ? <Check size={16} /> : <Copy size={16} />}<span>{copiedKey === 'yape-num' ? 'Copiado' : 'Copiar'}</span></button></div>
-              <p className="lx-payment-note">A nombre de Lysandri · Importe: <strong>S/ {pricePen.toLocaleString('es-PE')}</strong></p><button type="button" className="lx-checkout-whatsapp-action" onClick={() => handleWhatsAppConfirmation('Yape / Plin')}><MessageCircle size={17} /> Enviar constancia por WhatsApp <ArrowRight size={16} /></button>
-            </div>}
-            {paymentMethod === 'TRANSFERENCIA' && <div className="lx-method-panel lx-bank-panel" key="bank"><div className="lx-method-intro"><div><h4>Transferencia bancaria</h4><p>Selecciona una cuenta y comparte el comprobante.</p></div></div>
-              <div className="lx-bank-list">
-                <article className="lx-bank-card"><img src={bcpLogo} alt="Banco de Crédito del Perú" /><div className="lx-bank-details"><small>Cuenta corriente · Soles</small><strong>193-98218491-0-28</strong><small>CCI 0021930098218491028</small></div><button type="button" onClick={() => handleCopy('193-98218491-0-28', 'bcp-cta')} aria-label="Copiar cuenta BCP">{copiedKey === 'bcp-cta' ? <Check size={16} /> : <Copy size={16} />}</button></article>
-                <article className="lx-bank-card"><img src={interbankLogo} alt="Interbank" /><div className="lx-bank-details"><small>Cuenta corriente · Soles</small><strong>200-3001849128</strong><small>CCI 00320000300184912831</small></div><button type="button" onClick={() => handleCopy('200-3001849128', 'ibk-cta')} aria-label="Copiar cuenta Interbank">{copiedKey === 'ibk-cta' ? <Check size={16} /> : <Copy size={16} />}</button></article>
-              </div><p className="lx-payment-note">Importe a transferir: <strong>S/ {pricePen.toLocaleString('es-PE')}</strong></p><button type="button" className="lx-checkout-whatsapp-action" onClick={() => handleWhatsAppConfirmation('Transferencia bancaria')}><MessageCircle size={17} /> Enviar constancia por WhatsApp <ArrowRight size={16} /></button>
-            </div>}
-          </section>
-          {errorMessage && <div className="lx-checkout-error" role="alert"><AlertCircle size={18} /><span>{errorMessage}</span></div>}
-          <p className="lx-checkout-footnote">Al continuar, confirmas que los datos del comprobante son correctos.</p>
-        </form>
-<<<<<<< Updated upstream
-=======
-  const cuentasActivas = cuentasBancarias.filter((c) => c.activo && c.numeroCuenta);
-=======
   const cuentasActivas = cuentasBancarias.filter((c) => c.activo && c.numeroCuenta && c.moneda?.toUpperCase() === priceCurrency);
->>>>>>> origin/feature/danny-desarrollo
 
   return (
     <div
@@ -1248,10 +902,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         {/* Header con estilo editorial */}
         <header className="lx-checkout-header">
           <div className="lx-checkout-course">
-            <p className="lx-checkout-kicker">
-              <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: '4px' }} />
-              {verificacionLocal ? 'Verificación de compra · Prueba' : isPracticeOrder ? 'Inscripción de práctica' : compraHabilitada ? 'Inscripción al programa' : 'Información de inscripción'}
-            </p>
             <h2 id="checkout-dialog-title">
               {selectedItems.length === 1
                 ? activePlaybook.title
@@ -1380,7 +1030,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                 <CheckCircle2 size={22} style={{ color: '#34d399', flexShrink: 0, marginTop: '2px' }} />
                 <div style={{ flex: 1 }}>
-                  <h4>{ordenEsPractica ? 'Verificación de transferencia guardada' : '¡Orden Registrada en el Sistema Lysandri!'}</h4>
+                  <h4>{ordenEsPractica ? 'Transferencia registrada' : 'Inscripción registrada'}</h4>
                   <p style={{ margin: '4px 0 8px', fontSize: '12px', fontFamily: 'monospace', color: '#6ee7b7' }}>
                     {ordenEsPractica ? 'Código de práctica:' : 'Código Oficial:'}{' '}
                     <strong style={{ fontSize: '16px', color: '#ffffff' }}>{ordenRegistradaCodigo}</strong>
@@ -1456,7 +1106,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <section className="lx-checkout-section" aria-labelledby="checkout-customer-heading">
                 <div className="lx-section-heading">
                   <div>
-                    <h3 id="checkout-customer-heading">{isPracticeOrder ? '1. Datos de contacto' : '1. Datos del Alumno y Facturación'}</h3>
+                    <h3 id="checkout-customer-heading">{isPracticeOrder ? 'Tus datos de contacto' : 'Tus datos para la inscripción'}</h3>
                     <p>
                       {isPracticeOrder ? 'Se usarán para identificar el registro de práctica.' : 'Datos para identificar tu inscripción y coordinar su atención.'}
                     </p>
@@ -1474,7 +1124,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       required
                       value={nombreCompleto}
                       onChange={(e) => setNombreCompleto(e.target.value)}
-                      placeholder="Ej. Carlos Alberto Mendoza Alarcón"
+                      placeholder="Ingresa tu nombre completo"
                     />
                     <small>{isPracticeOrder ? 'Nombre de referencia para el registro.' : 'Escribe tu nombre completo tal como figura en tu documento.'}</small>
                   </div>
@@ -1489,7 +1139,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="c.mendoza@empresa.com"
+                      placeholder="Ingresa tu correo electrónico"
                     />
                     <small>{isPracticeOrder ? 'Correo asociado al registro.' : 'Para enviarte tus accesos al campus y comprobante de pago.'}</small>
                   </div>
@@ -1503,7 +1153,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       type="tel"
                       value={telefono}
                       onChange={(e) => setTelefono(e.target.value)}
-                      placeholder="+51 984 567 123"
+                      placeholder="Ingresa tu número de celular"
                     />
                     <small>Para acompañamiento académico y tutoría directa.</small>
                   </div>
@@ -1511,7 +1161,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 {!isPracticeOrder && <>
                 <fieldset className="lx-invoice-picker">
-                  <legend>¿Tu comprobante es a título personal o para tu empresa? *</legend>
+                  <legend>Tipo de comprobante *</legend>
                   <div className="lx-invoice-options">
                     <button
                       type="button"
@@ -1552,7 +1202,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       inputMode="numeric"
                       value={numeroDocumento}
                       onChange={handleDocumentoChange}
-                      placeholder={tipoComprobante === 'BOLETA' ? 'Ej. 45892147' : 'Ej. Por configurar'}
+                      placeholder={tipoComprobante === 'BOLETA' ? 'Ingresa tu DNI' : 'Ingresa tu RUC'}
                     />
                   </div>
 
@@ -1567,7 +1217,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         required
                         value={razonSocial}
                         onChange={(e) => setRazonSocial(e.target.value)}
-                        placeholder="Ej. Inversiones Tecnológicas del Perú S.A.C."
+                        placeholder="Ingresa la razón social"
                       />
                     </div>
                   )}
@@ -1579,7 +1229,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <section className="lx-checkout-section" aria-labelledby="checkout-practice-heading">
                   <div className="lx-section-heading">
                     <div>
-                      <h3 id="checkout-practice-heading">2. Registrar inscripción</h3>
+                      <h3 id="checkout-practice-heading">Registrar inscripción</h3>
                       <p>Se guardará una orden separada para revisar el recorrido con tu asesor.</p>
                     </div>
                   </div>
@@ -1613,10 +1263,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="lx-section-heading">
                   <div>
                     <h3 id="checkout-payment-heading">
-                      2. Elige tu método de pago preferido
+                      Método de pago
                     </h3>
                     <p>
-                      Selecciona cómo completar tu matrícula con respaldo oficial.
+                      Elige cómo pagar tu inscripción.
                     </p>
                   </div>
                 </div>
@@ -1670,7 +1320,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <div>
                         <div className="lx-method-intro">
                           <div>
-                            <h4>Pasarela Oficial izipay Online</h4>
+                            <h4>Paga con tarjeta</h4>
                             <p>Ingresa los datos de tu tarjeta en el formulario seguro.</p>
                           </div>
                           <span className="lx-secure-mark">Conexión Cifrada SSL 3D Secure</span>
@@ -1721,7 +1371,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                               )}
                               {izipayFormReady && !izipaySdkError && !izipaySdkLoading && (
                                 <div style={{ padding: '8px 0', color: '#d1e2ec' }}>
-                                  <p style={{ fontSize: '12px', fontWeight: 'bold' }}>Formulario inteligente de pago preparado</p>
+                                  <p style={{ fontSize: '12px', fontWeight: 'bold' }}>Formulario de pago listo</p>
                                   <p style={{ fontSize: '10px', color: '#8da2af', maxWidth: '380px', margin: '4px auto 0' }}>
                                     Token seguro emitido por el servidor. La transacción se valida directamente con la pasarela mediante notificación segura IPN.
                                   </p>
@@ -1818,7 +1468,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <div className="lx-method-panel lx-bank-panel" key="bank">
                     <div className="lx-method-intro">
                       <div>
-                        <h4>Transferencia Bancaria Oficial</h4>
+                        <h4>Transferencia bancaria</h4>
                         <p>Usa únicamente los datos y la moneda de una cuenta habilitada.</p>
                       </div>
                       <span className="lx-secure-mark font-mono">
@@ -1947,9 +1597,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             {isPracticeOrder ? 'Esta inscripción se guardará en el entorno de práctica y no procesará ningún pago.' : 'Al continuar, confirmas que los datos del comprobante son correctos.'}
           </p>}
         </div>
->>>>>>> origin/feature/danny-desarrollo
-=======
->>>>>>> Stashed changes
       </section>
     </div>
   );

@@ -48,7 +48,6 @@ export interface ProgramaEjecutivo {
   modalidad?: string;
   isDemo?: boolean;
   syllabus?: CourseModule[];
-  isDemo?: boolean;
   isSample?: boolean;
   origin?: 'BACKEND' | 'SAMPLE';
   activo?: boolean;

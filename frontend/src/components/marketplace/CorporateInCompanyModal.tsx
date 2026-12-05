@@ -1,5 +1,15 @@
 import React, { useId, useState } from 'react';
-import { X, Send, CheckCircle2, LoaderCircle, ShieldAlert } from 'lucide-react';
+import {
+  X,
+  Send,
+  CheckCircle2,
+  LoaderCircle,
+  ShieldAlert,
+  MessageCircle,
+  Users,
+  ShieldCheck,
+  CalendarCheck,
+} from 'lucide-react';
 import { informationRequestService } from '../../services/informationRequestService';
 import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 import './editorial-overlays.css';
@@ -10,6 +20,19 @@ interface CorporateInCompanyModalProps {
   initialProgramId?: number;
   initialProgramTitle?: string;
 }
+
+const TAMANOS_EQUIPO = [
+  '2 a 5 personas',
+  '6 a 15 personas',
+  'Más de 15 personas',
+];
+
+const ENFOQUES_POPULARES = [
+  'Inteligencia Artificial aplicada',
+  'Automatización de procesos',
+  'Ciberseguridad y gobernanza',
+  'Programa a la medida',
+];
 
 export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = ({
   isOpen,
@@ -22,11 +45,11 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
   const [telefono, setTelefono] = useState('');
   const [empresa, setEmpresa] = useState('');
   const [cargo, setCargo] = useState('');
-  const [mensaje, setMensaje] = useState(
-    initialProgramTitle
-      ? `Solicito propuesta corporativa para capacitar a nuestro equipo en: ${initialProgramTitle}.`
-      : ''
+  const [tamanoEquipo, setTamanoEquipo] = useState<string>('2 a 5 personas');
+  const [enfoqueSeleccionado, setEnfoqueSeleccionado] = useState<string>(
+    initialProgramTitle || 'Inteligencia Artificial aplicada'
   );
+  const [mensaje, setMensaje] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -45,14 +68,23 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
     setIsLoading(true);
     setErrorMessage('');
 
+    const detalleCompleto = [
+      `Tamaño de equipo estimado: ${tamanoEquipo}`,
+      `Enfoque: ${enfoqueSeleccionado}`,
+      initialProgramTitle ? `Programa de referencia: ${initialProgramTitle}` : '',
+      mensaje.trim() ? `Detalle adicional: ${mensaje.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
     try {
       await informationRequestService.create({
-        nombreCompleto,
-        email,
-        telefono,
-        empresa,
-        cargo,
-        mensaje,
+        nombreCompleto: nombreCompleto.trim(),
+        email: email.trim(),
+        telefono: telefono.trim(),
+        empresa: empresa.trim(),
+        cargo: cargo.trim(),
+        mensaje: detalleCompleto,
         idPrograma: initialProgramId,
       });
 
@@ -61,7 +93,7 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
       setErrorMessage(
         error.response?.data?.message ||
           error.message ||
-          'Fallo al registrar la solicitud. Por favor verifique sus datos.'
+          'No se pudo registrar la solicitud en este momento. Por favor verifica tus datos o contáctanos por WhatsApp.'
       );
     } finally {
       setIsLoading(false);
@@ -74,11 +106,16 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
     onClose();
   };
 
+  const whatsAppDirectText = encodeURIComponent(
+    `Hola, quisiera coordinar una propuesta de capacitación corporativa para mi equipo en Lysandri Executive.` +
+      (initialProgramTitle ? ` Programa de interés: ${initialProgramTitle}.` : '')
+  );
+
   return (
-    <div className="lx-overlay lx-corporate-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="lx-overlay lx-corporate-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       {/* Backdrop */}
       <div
-        className="lx-overlay-backdrop fixed inset-0"
+        className="lx-overlay-backdrop fixed inset-0 bg-slate-950/85 backdrop-blur-md transition-opacity"
         onClick={handleClose}
         aria-hidden="true"
       />
@@ -89,23 +126,25 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
         aria-modal="true"
         aria-labelledby={`${formId}-title`}
         tabIndex={-1}
-        className="lx-corporate-dialog relative z-10 max-h-[calc(100dvh-4rem)] w-full max-w-lg overflow-y-auto"
+        className="lx-corporate-dialog relative z-10 w-full max-w-2xl max-h-[92vh] overflow-y-auto"
       >
         {/* Header */}
-        <div className="lx-overlay-header p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div>
-                <h2 id={`${formId}-title`}>Formación para equipos</h2>
-                <p>Consulta una propuesta para tu organización</p>
-              </div>
+        <div className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/95 backdrop-blur-md px-6 py-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <h2 id={`${formId}-title`} className="text-lg font-bold text-white sm:text-xl">
+                Solicita capacitación para tu equipo
+              </h2>
+              <p className="text-xs text-slate-400">
+                Cuéntanos qué necesita tu equipo y te contactaremos.
+              </p>
             </div>
             <button
               type="button"
               onClick={handleClose}
               data-dialog-close
+              className="rounded-xl p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
               aria-label="Cerrar solicitud corporativa"
-              className="lx-overlay-close flex h-11 w-11 items-center justify-center"
             >
               <X className="h-5 w-5" />
             </button>
@@ -115,11 +154,10 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
         {/* Content */}
         <div className="p-6">
           {isSuccess ? (
-            <div className="py-8 text-center space-y-4">
-              <div className="rounded-full bg-emerald-500/10 border border-emerald-500/30 p-4 w-fit mx-auto text-emerald-400">
+            <div className="py-8 text-center space-y-5">
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 w-fit mx-auto text-emerald-400">
                 <CheckCircle2 className="h-10 w-10" />
               </div>
-<<<<<<< Updated upstream
               <div className="space-y-2 max-w-md mx-auto">
                 <h3 className="text-lg font-bold text-white">
                   Información recibida
@@ -147,32 +185,18 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
                   Cerrar y volver al catálogo
                 </button>
               </div>
-=======
-              <h3 className="text-lg font-bold">Solicitud recibida</h3>
-              <p className="text-xs text-slate-300 max-w-sm mx-auto">
-                Recibimos tus datos. El equipo podrá revisar tu consulta y contactarte para conversar sobre una propuesta.
-              </p>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="lx-overlay-primary mt-4 px-6 py-2.5"
-              >
-                Aceptar y Volver
-              </button>
->>>>>>> Stashed changes
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="lx-corporate-form space-y-5">
               {errorMessage && (
-                <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-950/50 p-3 text-xs text-rose-300">
+                <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-950/50 p-3 text-xs text-rose-300">
                   <ShieldAlert className="h-4 w-4 shrink-0" />
                   <span>{errorMessage}</span>
                 </div>
               )}
 
-<<<<<<< Updated upstream
               {/* Acceso rápido a WhatsApp para ejecutivos sin tiempo */}
-              <div className="rounded-2xl border border-emerald-500/25 bg-emerald-950/30 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="lx-corporate-contact p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
                     <MessageCircle className="h-4 w-4" />
@@ -192,15 +216,65 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
                   <span>Escribir por WhatsApp</span>
                 </a>
               </div>
-=======
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Cuéntanos qué programa o tema le interesa a tu equipo y cómo podemos contactarte.
-              </p>
->>>>>>> Stashed changes
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Selector interactivo: Tamaño de equipo */}
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-slate-300">
+                  ¿Cuántas personas conformarían el grupo a capacitar?
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {TAMANOS_EQUIPO.map((size) => {
+                    const isSelected = tamanoEquipo === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => setTamanoEquipo(size)}
+                        className={`lx-corporate-choice rounded-xl border px-3 py-2 text-xs font-medium transition-all text-center ${
+                          isSelected
+                            ? 'border-indigo-500 bg-indigo-950/70 text-indigo-200 shadow-sm'
+                            : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Selector interactivo: Área o enfoque */}
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-slate-300">
+                  Tema o área de interés principal
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {ENFOQUES_POPULARES.map((enfoque) => {
+                    const isSelected = enfoqueSeleccionado === enfoque;
+                    return (
+                      <button
+                        key={enfoque}
+                        type="button"
+                        onClick={() => setEnfoqueSeleccionado(enfoque)}
+                        className={`lx-corporate-choice rounded-xl border px-3 py-2 text-xs font-medium transition-all text-left ${
+                          isSelected
+                            ? 'border-cyan-500 bg-cyan-950/70 text-cyan-200 shadow-sm'
+                            : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        {enfoque}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Datos de contacto */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1">
-                  <label htmlFor={`${formId}-name`} className="text-xs font-semibold text-slate-300">Nombre Completo *</label>
+                  <label htmlFor={`${formId}-name`} className="text-xs font-medium text-slate-300">
+                    Nombre y apellido <span className="text-indigo-400">*</span>
+                  </label>
                   <input
                     id={`${formId}-name`}
                     type="text"
@@ -208,12 +282,15 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
                     autoComplete="name"
                     value={nombreCompleto}
                     onChange={(e) => setNombreCompleto(e.target.value)}
-                    placeholder="Ingresa tu nombre completo"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                    placeholder="Ingresa tu nombre y apellido"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition-colors"
                   />
                 </div>
+
                 <div className="space-y-1">
-                  <label htmlFor={`${formId}-email`} className="text-xs font-semibold text-slate-300">Correo Corporativo *</label>
+                  <label htmlFor={`${formId}-email`} className="text-xs font-medium text-slate-300">
+                    Correo corporativo <span className="text-indigo-400">*</span>
+                  </label>
                   <input
                     id={`${formId}-email`}
                     type="email"
@@ -221,27 +298,17 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Ingresa tu correo electrónico"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                    placeholder="Ingresa tu correo corporativo"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label htmlFor={`${formId}-phone`} className="text-xs font-semibold text-slate-300">Teléfono / WhatsApp</label>
-                  <input
-                    id={`${formId}-phone`}
-                    type="tel"
-                    autoComplete="tel"
-                    value={telefono}
-                    onChange={(e) => setTelefono(e.target.value)}
-                    placeholder="Ingresa tu número de celular"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor={`${formId}-company`} className="text-xs font-semibold text-slate-300">Empresa *</label>
+                  <label htmlFor={`${formId}-company`} className="text-xs font-medium text-slate-300">
+                    Empresa u organización <span className="text-indigo-400">*</span>
+                  </label>
                   <input
                     id={`${formId}-company`}
                     type="text"
@@ -250,57 +317,95 @@ export const CorporateInCompanyModal: React.FC<CorporateInCompanyModalProps> = (
                     value={empresa}
                     onChange={(e) => setEmpresa(e.target.value)}
                     placeholder="Ingresa el nombre de tu empresa"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition-colors"
                   />
                 </div>
+
                 <div className="space-y-1">
-                  <label htmlFor={`${formId}-role`} className="text-xs font-semibold text-slate-300">Cargo Directivo</label>
+                  <label htmlFor={`${formId}-role`} className="text-xs font-medium text-slate-300">
+                    Cargo o área
+                  </label>
                   <input
                     id={`${formId}-role`}
                     type="text"
                     autoComplete="organization-title"
                     value={cargo}
                     onChange={(e) => setCargo(e.target.value)}
-                    placeholder="Ingresa tu cargo"
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                    placeholder="Ingresa tu cargo o área"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition-colors"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor={`${formId}-phone`} className="text-xs font-medium text-slate-300">
+                    Teléfono / WhatsApp
+                  </label>
+                  <input
+                    id={`${formId}-phone`}
+                    type="tel"
+                    autoComplete="tel"
+                    value={telefono}
+                    onChange={(e) => setTelefono(e.target.value)}
+                    placeholder="Ingresa tu número de teléfono"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
 
+              {/* Mensaje opcional */}
               <div className="space-y-1">
-                <label htmlFor={`${formId}-message`} className="text-xs font-semibold text-slate-300">Detalle de Requerimiento / Equipo</label>
+                <label htmlFor={`${formId}-message`} className="text-xs font-medium text-slate-300">
+                  ¿Qué desafío o proyecto específico busca resolver tu equipo? <span className="text-slate-500">(Opcional)</span>
+                </label>
                 <textarea
                   id={`${formId}-message`}
-                  rows={3}
+                  rows={2}
                   value={mensaje}
                   onChange={(e) => setMensaje(e.target.value)}
                   placeholder="Cuéntanos qué necesita tu equipo"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition-colors resize-none"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              {/* Puntos de confianza */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-2xl border border-slate-800 bg-slate-950/60 p-3 text-[11px] text-slate-300">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>Facturación con RUC deducible</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CalendarCheck className="h-4 w-4 text-cyan-400 shrink-0" />
+                  <span>Horarios y fechas a convenir</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-indigo-400 shrink-0" />
+                  <span>Campus Moodle habilitado</span>
+                </div>
+              </div>
+
+              {/* Acciones */}
+              <div className="pt-2 flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="min-h-11 px-4 py-2 text-xs text-slate-400 hover:text-white"
+                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-medium text-slate-400 hover:text-white transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="lx-overlay-primary flex min-h-11 items-center gap-2 px-5 py-2.5 disabled:opacity-50"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 px-6 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-500/20 hover:opacity-95 disabled:opacity-50 transition-all"
                 >
                   {isLoading ? (
                     <>
                       <LoaderCircle className="h-4 w-4 animate-spin" />
-                      <span>Enviando...</span>
+                      <span>Enviando información...</span>
                     </>
                   ) : (
                     <>
                       <Send className="h-3.5 w-3.5" />
-                      <span>Enviar Solicitud In-Company</span>
+                      <span>Solicitar propuesta para mi equipo</span>
                     </>
                   )}
                 </button>

@@ -369,13 +369,8 @@ export const LoginView:
               <h2 className="lx-login-heading mb-2">
                 {recuperando ? (tokenRecuperacion ? 'Cambia tu contraseña.' : 'Recupera tu cuenta.') : activeTab ===
                 'login'
-<<<<<<< HEAD
-                  ? 'Accede a tu cuenta'
-                  : 'Hablemos de formación'}
-=======
                   ? 'Accede a tu cuenta.'
                   : 'Crea tu cuenta.'}
->>>>>>> origin/feature/danny-desarrollo
               </h2>
 
               <p>
@@ -448,7 +443,7 @@ export const LoginView:
                     label="Correo electrónico"
                     type="email"
                     value={email}
-                    placeholder="Ingresa tu correo electrónico"
+                    placeholder="ejemplo@empresa.com"
                     autoComplete="email"
                     onChange={
                       setEmail
@@ -503,13 +498,8 @@ export const LoginView:
                     value={
                       fullName
                     }
-<<<<<<< HEAD
-                    placeholder="Ingresa tu nombre completo"
-                    autoComplete="name"
-=======
                     placeholder="Ej. Carlos Alberto"
                     autoComplete="given-name"
->>>>>>> origin/feature/danny-desarrollo
                     onChange={
                       setFullName
                     }
@@ -532,7 +522,7 @@ export const LoginView:
                     value={
                       requestEmail
                     }
-                    placeholder="Ingresa tu correo electrónico"
+                    placeholder="correo@empresa.com"
                     autoComplete="email"
                     onChange={
                       setRequestEmail
@@ -544,7 +534,7 @@ export const LoginView:
                     label="Teléfono"
                     type="tel"
                     value={phone}
-                    placeholder="Ingresa tu número de teléfono"
+                    placeholder="+51 999 999 999"
                     autoComplete="tel"
                     onChange={setPhone}
                     required

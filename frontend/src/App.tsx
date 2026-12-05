@@ -3,7 +3,6 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { flushSync } from 'react-dom';
 
 import {
   Bot,
@@ -50,11 +49,7 @@ import { CuentaView } from './pages/CuentaView';
 import './admin-workspace.css';
 
 import { academicService } from './services/academicService';
-<<<<<<< Updated upstream
-=======
 import { demoCatalog } from './services/demoCatalog';
-import { enviarMensajeChat } from './services/api';
->>>>>>> Stashed changes
 
 import {
   buildCategories,
@@ -73,7 +68,7 @@ type Theme = 'light' | 'dark';
 
 interface AppLayoutProps {
   theme: Theme;
-  onThemeToggle: (event?: React.MouseEvent<HTMLButtonElement>) => void;
+  onThemeToggle: () => void;
 }
 
 interface EmptySectionContent {
@@ -374,30 +369,14 @@ const MarketplacePage: React.FC = () => {
     setIsLoading(true);
     setErrorMessage('');
     try {
-<<<<<<< Updated upstream
       const programs = await academicService.getProgramInformation();
-      setPlaybooks(programs.map(toCatalogCourse));
+      const backendPrograms = programs.map(toCatalogCourse);
+      setPlaybooks(import.meta.env.DEV ? [...backendPrograms, ...demoCatalog] : backendPrograms);
     } catch {
-      setPlaybooks([]);
-      setErrorMessage('No pudimos cargar los cursos. Inténtalo de nuevo en un momento.');
-=======
-      const programs = await academicService.getPrograms();
-
-      if (programs && programs.length > 0) {
-        setPlaybooks(programs.map(toCatalogCourse));
-      } else {
-        setPlaybooks(import.meta.env.DEV ? demoCatalog : []);
-      }
-    } catch (err: any) {
       setPlaybooks(import.meta.env.DEV ? demoCatalog : []);
       if (!import.meta.env.DEV) {
-        setErrorMessage(
-          err?.response?.data?.message ||
-            err?.message ||
-            'No se pudo conectar con el catálogo oficial del backend.'
-        );
+        setErrorMessage('No pudimos cargar los cursos. Inténtalo de nuevo en un momento.');
       }
->>>>>>> Stashed changes
     } finally {
       setIsLoading(false);
     }
@@ -437,7 +416,6 @@ const ProtectedLayout:
       user,
       logout,
     } = useAuth();
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
     useEffect(() => {
       if (user?.rol === 'ADMIN') {
@@ -515,11 +493,9 @@ const ProtectedLayout:
           onLogout={
             handleLogout
           }
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
         />
 
-        <div className={`transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-64'}${user.rol === 'ADMIN' ? ' lx-admin-main' : ''}${sidebarCollapsed ? ' lx-admin-main-collapsed' : ''}`}>
+        <div className={`transition-[padding] duration-300 lg:pl-64${user.rol === 'ADMIN' ? ' lx-admin-main' : ''}`}>
           <main className="min-h-[calc(100vh-4rem)]">
             <div className="mx-auto w-full max-w-[1920px] px-4 py-7 sm:px-6 lg:px-7">
               <Outlet />
@@ -630,42 +606,16 @@ const App: React.FC =
       AppLayoutProps = {
         theme,
 
-        onThemeToggle: (event) => {
-          const nextTheme = theme === 'dark' ? 'light' : 'dark';
-          const applyTheme = () => {
-            document.documentElement.classList.toggle('dark', nextTheme === 'dark');
-            flushSync(() => setTheme(nextTheme));
-          };
-          const transitionDocument = document as Document & {
-            startViewTransition?: (update: () => void) => { ready: Promise<void> };
-          };
-
-          if (!transitionDocument.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            applyTheme();
-            return;
-          }
-
-          const trigger = event?.currentTarget.getBoundingClientRect();
-          const hasPointerPosition = Boolean(event && event.detail > 0);
-          const x = hasPointerPosition ? event!.clientX : trigger ? trigger.left + trigger.width / 2 : window.innerWidth - 28;
-          const y = hasPointerPosition ? event!.clientY : trigger ? trigger.top + trigger.height / 2 : 28;
-          const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-
-          try {
-            const transition = transitionDocument.startViewTransition(applyTheme);
-            void transition.ready.then(() => {
-              document.documentElement.animate(
-                { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-                {
-                  duration: 520,
-                  easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-                  pseudoElement: '::view-transition-new(root)',
-                },
-              );
-            }).catch(() => undefined);
-          } catch {
-            applyTheme();
-          }
+        onThemeToggle: () => {
+          setTheme(
+            (
+              currentTheme,
+            ) =>
+              currentTheme ===
+              'dark'
+                ? 'light'
+                : 'dark',
+          );
         },
       };
 
